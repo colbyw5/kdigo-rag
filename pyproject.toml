@@ -1,9 +1,14 @@
 [project]
 authors = [{name = "Colby Wilkinson", email = "wilkinson.colby@gmail.com"}]
-dependencies = ["langgraph>=1.2.10,<2", "langchain>=1.3.14,<2", "langchain-anthropic>=1,<2", "langchain-voyageai>=0.4,<1","langchain-chroma>=1.1.0,<2", "chromadb>=1.5.9,<2", "pymupdf>=1.28.2,<2", "trustcall>=0.0.39,<0.0.40", "pydantic>=2.13.4,<3", "python-dotenv>=1.2.2,<2", "langgraph-cli[inmem]>=0.4.31,<0.5", "docling>=2,<3", "wordsegment>=1.3,<2"]
+# Core = what the served graph needs (the API image installs only this).
+dependencies = ["langgraph>=1.2.10,<2", "langchain>=1.3.14,<2", "langchain-anthropic>=1,<2", "langchain-voyageai>=0.4,<1","langchain-chroma>=1.1.0,<2", "chromadb>=1.5.9,<2", "trustcall>=0.0.39,<0.0.40", "pydantic>=2.13.4,<3", "python-dotenv>=1.2.2,<2"]
 name = "kdigo-guideline-rag"
 requires-python = ">= 3.11"
 version = "0.1.0"
+
+[project.optional-dependencies]
+ingest = ["docling>=2,<3", "pymupdf>=1.28.2,<2", "wordsegment>=1.3,<2"]
+dev = ["langgraph-cli[inmem]>=0.4.31,<0.5"]
 
 [build-system]
 build-backend = "hatchling.build"
@@ -23,7 +28,7 @@ channels = ["conda-forge"]
 platforms = ["osx-arm64"]
 
 [tool.pixi.pypi-dependencies]
-kdigo_guideline_rag = { path = ".", editable = true }
+kdigo_guideline_rag = { path = ".", editable = true, extras = ["ingest", "dev"] }
 
 [tool.pixi.tasks]
 test = "pytest"
@@ -34,6 +39,9 @@ ingest = { cmd = "python -m kdigo_guideline_rag.ingest", env = { TORCH_COMPILE_D
 onboard = { cmd = "python -m kdigo_guideline_rag.ingest.onboard", env = { TORCH_COMPILE_DISABLE = "1", PYTORCH_JIT = "0" } }
 explore = "marimo edit notebooks/exploration.py"
 dev = "langgraph dev"
+docker-build = "langgraph build -t kdigo-guideline-rag-api"
+up = { cmd = "docker compose up -d --build", depends-on = ["docker-build"] }
+down = "docker compose down"
 eval = "python -m kdigo_guideline_rag.eval pipeline"
 eval-retrieval = "python -m kdigo_guideline_rag.eval retrieval"
 eval-verify = "python -m kdigo_guideline_rag.eval verify"

@@ -1,3 +1,7 @@
+# Local deployment: `pixi run docker-build`, then `docker compose up` -> http://localhost:8501
+# LangGraph API server (image from `langgraph build`) with Postgres for threads
+# and checkpoints and Redis for run streaming, plus the Streamlit UI. The Chroma
+# index is built on the host (`pixi run ingest`) and mounted in.
 services:
   redis:
     image: redis:6
@@ -9,8 +13,6 @@ services:
 
   postgres:
     image: postgres:16
-    ports:
-      - "5433:5432"
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -24,7 +26,7 @@ services:
       retries: 5
 
   langgraph-api:
-    image: langgraph-api:latest
+    image: kdigo-guideline-rag-api
     ports:
       - "8123:8000"
     depends_on:
@@ -37,6 +39,18 @@ services:
     environment:
       REDIS_URI: redis://redis:6379
       POSTGRES_URI: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      CHROMA_PERSIST_DIR: /data/chroma_db
+    volumes:
+      - ./chroma_db:/data/chroma_db
+
+  ui:
+    build: ./app
+    ports:
+      - "8501:8501"
+    depends_on:
+      - langgraph-api
+    environment:
+      LANGGRAPH_API_URL: http://langgraph-api:8000
 
 volumes:
   postgres-data:

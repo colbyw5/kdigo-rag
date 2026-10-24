@@ -9,23 +9,19 @@ recreated each time.
 
 import hashlib
 import logging
-import os
 import time
-from pathlib import Path
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from langchain_voyageai import VoyageAIEmbeddings
 
 from kdigo_guideline_rag.ingest.chunker import Chunk, chunk_document
 from kdigo_guideline_rag.ingest.parser import parse_pdf
 from kdigo_guideline_rag.ingest.scorecard import table_flags
 from kdigo_guideline_rag.ingest.sources import GuidelineSource
+from kdigo_guideline_rag.vectorstore import get_vectorstore
 
 logger = logging.getLogger(__name__)
 
-COLLECTION_NAME = "kdigo_guidelines"
-EMBEDDING_MODEL = "voyage-4"
 MAX_BATCH_ATTEMPTS = 4
 
 
@@ -70,34 +66,6 @@ def chunk_to_document(chunk: Chunk) -> Document:
     }
     metadata = {k: v for k, v in metadata.items() if v is not None}
     return Document(page_content=chunk.text, metadata=metadata)
-
-
-def get_vectorstore(reset: bool = False) -> Chroma:
-    """Open the Chroma collection backing the RAG pipeline.
-
-    Args:
-        reset: If ``True``, delete and recreate the collection first --
-            for starting a full rebuild. If ``False``, open (and create,
-            if absent) the collection as-is -- for resuming an interrupted
-            ingestion run by adding one more source without wiping what's
-            already there.
-    """
-    persist_dir = os.environ.get("CHROMA_PERSIST_DIR", "./chroma_db")
-    Path(persist_dir).mkdir(parents=True, exist_ok=True)
-    embeddings = VoyageAIEmbeddings(model=EMBEDDING_MODEL)
-    vectorstore = Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=embeddings,
-        persist_directory=persist_dir,
-    )
-    if reset:
-        vectorstore.delete_collection()
-        vectorstore = Chroma(
-            collection_name=COLLECTION_NAME,
-            embedding_function=embeddings,
-            persist_directory=persist_dir,
-        )
-    return vectorstore
 
 
 def _add_batch_with_retry(vectorstore: Chroma, documents: list[Document], ids: list[str]) -> None:

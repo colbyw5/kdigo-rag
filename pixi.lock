@@ -1772,13 +1772,13 @@ packages:
   - langchain-voyageai>=0.4,<1
   - langchain-chroma>=1.1.0,<2
   - chromadb>=1.5.9,<2
-  - pymupdf>=1.28.2,<2
   - trustcall>=0.0.39,<0.0.40
   - pydantic>=2.13.4,<3
   - python-dotenv>=1.2.2,<2
-  - langgraph-cli[inmem]>=0.4.31,<0.5
-  - docling>=2,<3
-  - wordsegment>=1.3,<2
+  - docling>=2,<3 ; extra == 'ingest'
+  - pymupdf>=1.28.2,<2 ; extra == 'ingest'
+  - wordsegment>=1.3,<2 ; extra == 'ingest'
+  - langgraph-cli[inmem]>=0.4.31,<0.5 ; extra == 'dev'
   requires_python: '>=3.11'
 - pypi: https://files.pythonhosted.org/packages/01/4a/542378ab3972b0c1cf1df3df3eff9591cea0d30c58c3aa3c4ddbc244e787/websockets-16.1.1-cp311-cp311-macosx_11_0_arm64.whl
   name: websockets

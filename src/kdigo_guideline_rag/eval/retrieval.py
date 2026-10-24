@@ -125,7 +125,7 @@ def run_retrieval_eval(questions: list[EvalQuestion], k: int = 5) -> list[Retrie
     Returns:
         Per-question scores, for programmatic comparison across indexes.
     """
-    from kdigo_guideline_rag.ingest.embed import get_vectorstore
+    from kdigo_guideline_rag.vectorstore import get_vectorstore
 
     vectorstore = get_vectorstore(reset=False)
     scored = [q for q in questions if q.needles]

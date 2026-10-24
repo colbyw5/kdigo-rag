@@ -23,7 +23,7 @@ EXPECTED_SOURCES = {
 
 @pytest.fixture(scope="module")
 def vectorstore():
-    from kdigo_guideline_rag.ingest.embed import get_vectorstore
+    from kdigo_guideline_rag.vectorstore import get_vectorstore
 
     return get_vectorstore(reset=False)
 

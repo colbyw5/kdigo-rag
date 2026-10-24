@@ -55,7 +55,7 @@ def main() -> int:
 
     if args.tier == "verify":
         from kdigo_guideline_rag.eval.retrieval import verify_needles
-        from kdigo_guideline_rag.ingest.embed import get_vectorstore
+        from kdigo_guideline_rag.vectorstore import get_vectorstore
 
         collection = get_vectorstore(reset=False).get(include=["documents", "metadatas"])
         from kdigo_guideline_rag.eval.conversations import CONVERSATIONS

@@ -1,0 +1,7 @@
+# The API image needs only the package source and its config. Secrets come in
+# at run time (compose env_file), and the Chroma index is mounted as a volume.
+*
+!pyproject.toml
+!langgraph.json
+!src/
+src/**/__pycache__

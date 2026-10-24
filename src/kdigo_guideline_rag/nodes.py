@@ -11,7 +11,6 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
 from kdigo_guideline_rag.configuration import GUIDELINE_FILTER_MAP, REFERENCE_PASSAGES, Configuration
-from kdigo_guideline_rag.ingest.embed import get_vectorstore
 from kdigo_guideline_rag.ingest.text_layer import normalize
 from kdigo_guideline_rag.prompts import (
     CONDENSE_SYSTEM_PROMPT,
@@ -25,6 +24,7 @@ from kdigo_guideline_rag.prompts import (
     REWRITE_USER_PROMPT,
 )
 from kdigo_guideline_rag.state import GraphState
+from kdigo_guideline_rag.vectorstore import get_vectorstore
 
 logger = logging.getLogger(__name__)
 

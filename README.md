@@ -70,7 +70,18 @@ The Streamlit app talks to the LangGraph server over HTTP. It shows each answer'
 
 ## Deploy
 
-Local only for now (`pixi run dev` + `pixi run ui`). A `docker compose` deployment is planned. The UI already reads `LANGGRAPH_API_URL`, so it can point at a remote server.
+`docker compose` runs the stack locally on four services:
+
+```bash
+pixi run ingest   # once: the Chroma index is built on the host and mounted in
+pixi run up       # builds the API image (`langgraph build`), then `docker compose up`
+                  # UI: http://localhost:8501   API: http://localhost:8123
+pixi run down
+```
+
+- **langgraph-api**: the graph on the LangGraph server, with Postgres for threads, checkpoints and user memory, and Redis for streaming runs. Conversations and memory survive restarts, unlike `pixi run dev`. It runs in LangGraph's free lite mode, which needs `LANGSMITH_API_KEY` in `.env`.
+- **ui**: the Streamlit app, pointed at the API by `LANGGRAPH_API_URL`.
+- **Slim image.** The served graph imports only Chroma and Voyage. Docling and PyMuPDF are in the `ingest` extra, which the API image doesn't install, so the image adds about 0.4 GB to the LangGraph base. Keys come from `.env` at run time and are never copied into an image.
 
 ## Example queries
 

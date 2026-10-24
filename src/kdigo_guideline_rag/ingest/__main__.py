@@ -13,8 +13,9 @@ import sys
 
 from dotenv import load_dotenv
 
-from kdigo_guideline_rag.ingest.embed import get_vectorstore, ingest_all, ingest_source
+from kdigo_guideline_rag.ingest.embed import ingest_all, ingest_source
 from kdigo_guideline_rag.ingest.profiles import load_profile_sources
+from kdigo_guideline_rag.vectorstore import get_vectorstore
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
