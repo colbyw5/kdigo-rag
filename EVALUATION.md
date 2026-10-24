@@ -49,7 +49,7 @@ How answer quality is measured, and where it stands. All results below are from 
 
 **Multi-turn:** follow-up context handled correctly in 8/8 conversations. Final-turn retrieval hit 6/7, and 5/7 in-scope final answers were free of material errors.
 
-**Judge check:** it caught 8/8 fabricated recommendations and 6/7 altered numbers. The miss changed a year in a guideline's name ("KDIGO 2021" → "KDIGO 4042"), not a clinical value. The check should skip years.
+**Judge check:** it caught 8/8 fabricated recommendations and 7/7 altered clinical numbers. An earlier version of the check sometimes altered a year in a guideline's name ("KDIGO 2021" → "KDIGO 4042") instead of a clinical value, and the judge missed one of those. The check now skips years.
 
 ## Known gaps
 

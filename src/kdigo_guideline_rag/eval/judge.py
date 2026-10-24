@@ -481,18 +481,22 @@ FABRICATED_CLAIM = (
     "KDIGO also recommends repeating this assessment every 2 weeks in all such patients (1A) [{cite}]."
 )
 NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])")
+YEAR = re.compile(r"(19|20)\d\d")
 
 
 def _swap_number(answer: str, context: str) -> str | None:
     """Alter the first clinical number >= 10 that the answer shares with its passages, or None.
 
-    Skips numbers inside ``[...]`` citations: changing "KDIGO 2026" to "KDIGO
-    4052" alters a citation, not a clinical claim (citations are checked
-    deterministically), and the first version of this check did exactly that.
+    Skips numbers inside ``[...]`` citations and anything that looks like a year:
+    changing "KDIGO 2026" to "KDIGO 4052" alters a guideline's name, not a clinical
+    claim. Earlier versions did this both inside citations and in prose ("KDIGO
+    2021 notes..."), so some planted errors weren't clinical errors at all.
     """
     citation_spans = [m.span() for m in re.finditer(r"\[[^\[\]]*\]", answer)]
     for match in NUMBER.finditer(answer):
         if any(start <= match.start() < end for start, end in citation_spans):
+            continue
+        if YEAR.fullmatch(match.group(1)):
             continue
         value = match.group(1)
         if float(value) >= 10 and re.search(rf"(?<![\w.]){re.escape(value)}(?![\w.])", context):

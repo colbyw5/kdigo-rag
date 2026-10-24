@@ -116,6 +116,13 @@ def test_swap_number_skips_citation_years() -> None:
     )
 
 
+def test_swap_number_skips_years_in_prose() -> None:
+    from kdigo_guideline_rag.eval.judge import _swap_number
+
+    answer = "KDIGO 2021 notes a target below 120 mm Hg."
+    assert _swap_number(answer, "KDIGO 2021 ... SBP < 120 mm Hg") == "KDIGO 2021 notes a target below 240 mm Hg."
+
+
 def test_judge_run_isolates_api_failures(monkeypatch) -> None:
     """A dropped connection on one row must not abort the run (observed: run 2a)."""
     import anthropic
