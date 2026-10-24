@@ -9,7 +9,11 @@ and the PDF text layer -- nothing about any particular publisher:
 - **precision**: recommendations cut off (no grade / sentence end), and
   recommendation text that isn't verbatim in the PDF;
 - **cleanliness**: leftover soft hyphens / control / replacement characters,
-  and tiny narrative fragments.
+  and tiny narrative fragments;
+- **table flags** (review only, never gate): tables whose rows collapsed into
+  one cell of bare numbers -- a heat map's grid, a forest plot's axis ticks --
+  and tables that are mostly empty cells, where colour carried the meaning or
+  text spilled across columns.
 
 A numbering gap the text layer *also* lacks (e.g. a draft that skips a
 number) is reported as ``unconfirmed_gaps`` -- informational, not a failure.
@@ -26,6 +30,10 @@ from kdigo_guideline_rag.ingest.text_layer import is_complete, is_verbatim, text
 
 ARTIFACT_CHARS = {"soft_hyphen": "­", "replacement_char": "�", "zero_width": "\u200b"}
 TINY_WORDS = 5
+TABLE_NUMBER = re.compile(r"[<>\u2264\u2265]?\d+(?:[.,]\d+)?%?")
+TABLE_SEPARATOR = re.compile(r"\|[\s:|-]+\|?")
+TABLE_CAPTION_ID = re.compile(r"\s*((?:Figure|Fig\.?|Table)\s*\d+(?:\.\d+)?[A-Za-z]?)", re.IGNORECASE)
+MOSTLY_EMPTY = 0.5
 # A symbol right before a number that isn't a normal math/punctuation mark --
 # the signature of a mis-decoded font glyph ("ACR \u2021 30 mg/g" for >= 30). Copyright,
 # superscripts, daggers, Greek letters and full-width digits are legitimate.
@@ -73,6 +81,46 @@ def numbering_gaps(numbers: set[str]) -> list[str]:
     return sorted(gaps)
 
 
+def table_cells(table_md: str) -> list[str]:
+    """Every cell of a markdown table chunk, header rows included; caption lines and the separator skipped."""
+    rows = [
+        line.strip()
+        for line in table_md.splitlines()
+        if line.strip().startswith("|") and not TABLE_SEPARATOR.fullmatch(line.strip())
+    ]
+    return [cell.strip() for row in rows for cell in row.strip("|").split("|")]
+
+
+def is_merged_numbers(cell: str) -> bool:
+    """A cell of three or more bare numbers ("40 90 50 35", "0.5 1.00 1.50"): rows or axis ticks run together."""
+    tokens = cell.split()
+    numbers = sum(bool(TABLE_NUMBER.fullmatch(t)) for t in tokens)
+    return numbers >= 3 and numbers >= 0.8 * len(tokens)
+
+
+def table_label(chunk: Chunk) -> str:
+    """Short reviewer-facing name: page plus the caption's figure/table number, else the first cell."""
+    caption = TABLE_CAPTION_ID.match(chunk.text)
+    name = caption.group(1) if caption else next((c for c in table_cells(chunk.text) if c), "")[:40]
+    return f"p{chunk.page} {name}".strip()
+
+
+def table_flags(chunks: list[Chunk]) -> dict[str, list[str]]:
+    """Tables a reviewer should look at: ``merged_numbers`` and ``mostly_empty`` (>= half the cells blank)."""
+    flags: dict[str, list[str]] = {"merged_numbers": [], "mostly_empty": []}
+    for chunk in chunks:
+        if chunk.label_type != "Table":
+            continue
+        cells = table_cells(chunk.text)
+        if not cells:
+            continue
+        if any(is_merged_numbers(c) for c in cells):
+            flags["merged_numbers"].append(table_label(chunk))
+        if sum(c == "" for c in cells) / len(cells) >= MOSTLY_EMPTY:
+            flags["mostly_empty"].append(table_label(chunk))
+    return flags
+
+
 @dataclass
 class Scorecard:
     """Quality signals for one source's chunks. ``passed`` gates indexing."""
@@ -92,6 +140,7 @@ class Scorecard:
     tables: int = 0
     figures: int = 0
     glyph_suspects: dict[str, int] = field(default_factory=dict)
+    table_flags: dict[str, list[str]] = field(default_factory=dict)
     expects_recommendations: bool = True
     examples: dict[str, list[str]] = field(default_factory=dict)
 
@@ -159,6 +208,7 @@ def score(chunks: list[Chunk], source: GuidelineSource) -> Scorecard:
             )[:8]
         ),
         figures=sum(c.label_type == "Figure" for c in chunks),
+        table_flags=table_flags(chunks),
         examples={
             "truncated": [c.text[-120:] for c in truncated[:3]],
             "not_verbatim": [c.text[:120] for c in not_verbatim[:3]],

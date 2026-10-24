@@ -19,6 +19,7 @@ from langchain_voyageai import VoyageAIEmbeddings
 
 from kdigo_guideline_rag.ingest.chunker import Chunk, chunk_document
 from kdigo_guideline_rag.ingest.parser import parse_pdf
+from kdigo_guideline_rag.ingest.scorecard import table_flags
 from kdigo_guideline_rag.ingest.sources import GuidelineSource
 
 logger = logging.getLogger(__name__)
@@ -134,6 +135,11 @@ def ingest_source(source: GuidelineSource, vectorstore: Chroma, batch_size: int 
     logger.info("Parsing %s", source.name)
     doc = parse_pdf(source.pdf_path)
     chunks = chunk_document(doc, source)
+    for kind, tables in table_flags(chunks).items():
+        if tables:
+            logger.warning(
+                "%s: %d tables flagged %s (review): %s", source.name, len(tables), kind, ", ".join(tables)
+            )
     documents = [chunk_to_document(c) for c in chunks]
     ids = [chunk_id(c, i) for i, c in enumerate(chunks)]
 

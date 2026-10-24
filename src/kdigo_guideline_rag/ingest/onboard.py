@@ -97,6 +97,7 @@ class Evaluation:
                     "artifacts": {k: v for k, v in s["artifacts"].items() if v},
                     "glyph_suspects": s["glyph_suspects"],
                     "tiny_fragments": s["tiny_fragments"],
+                    "table_flags": {k: v[:max_examples] for k, v in s["table_flags"].items() if v},
                     "examples": {k: v[:2] for k, v in s["examples"].items() if v},
                 }
             )

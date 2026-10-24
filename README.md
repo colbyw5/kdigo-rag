@@ -96,6 +96,7 @@ Local only for now (`pixi run dev` + `pixi run ui`). A `docker compose` deployme
 - **Cross-organization comparisons retrieve poorly** (recall@5 0.33). A single top-5 search returns trial discussion, often from one guideline. Planned fixes, to be measured on these questions: one search per organization named, or query decomposition. Adding ADA also slightly crowded KDIGO retrieval (recall@5 0.90 → 0.88).
 - **Numeric staging questions** ("which stage is an eGFR of 38?") depend on retrieving the category table. Embeddings don't reason over numeric ranges.
 - **Flowchart figures** come through in layout order, and the generator can assign a treatment to the wrong branch. 99 figures with no extractable text aren't indexed; a vision fallback is deferred.
+- **Some tables lose their structure.** Heat maps and forest plots come through without their colours or graphics, and some tables collapse into a single row of numbers. The scorecard flags 12 of 293 tables for review (`table_flags`); they are indexed as parsed.
 - **Superseded content is indexed:** the Glomerular PDF contains both the outdated 2021 lupus chapter and its 2024 replacement.
 - **ADA Rec 9.12 is incomplete.** A full-page figure interrupts it.
 - **Answers vary run to run.** About 1 in 4 questions differ between identical runs, so decisions are based on aggregate results.
