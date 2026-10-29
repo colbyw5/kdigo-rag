@@ -15,9 +15,20 @@ dev -- they already informed the chunking decisions (DECISIONS.md
 hand-picked, and stored explicitly so adding questions never reshuffles. Later batches
 (the e-consult batch, ckd_13-17 + oos_7; the ADA batch, ada_*, ada_kdigo_*, oos_8-9)
 are assigned the same way, within the batch.
+
+``framing`` tags how a question is put: ``"case"`` names one individual
+patient ("a patient", "my patient", "a 55-year-old") or addresses the reader
+as their clinician ("should I..."); ``"topic"`` asks about the guidance itself
+or a population ("patients with X", "someone with..."). The app is a study aid,
+so headline numbers are topic questions, while the case questions keep testing
+how the app answers someone who asks in patient terms. Each case question has a
+topic **twin** (``TOPIC_TWINS``): the smallest rewording that drops the case
+framing, with the same needles, split, category and phrasing -- so a twin pair
+differs only in framing, and disagreement within pairs measures its effect.
 """
 
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 CKD = "KDIGO 2024 CKD Evaluation and Management"
@@ -119,6 +130,9 @@ class EvalQuestion:
         split: ``"dev"`` (tune on it) or ``"heldout"`` (confirm only).
         phrasing: ``"guideline"`` wording, or ``"lay"`` -- clinician/patient
             wording that doesn't echo the source text.
+        framing: ``"topic"`` (the guidance or a population) or ``"case"`` (one
+            patient, or the reader as their clinician).
+        twin_of: For a topic twin, the id of the case question it rewords.
         scope: For out-of-scope questions -- ``"far"`` (obviously unrelated)
             or ``"near"`` (sounds like KDIGO; tempting adjacent content).
         baseline_answer: A previously captured answer, for human diffing.
@@ -131,6 +145,8 @@ class EvalQuestion:
     needles: list[Requirement]
     split: Literal["dev", "heldout"]
     phrasing: Literal["guideline", "lay"] = "guideline"
+    framing: Literal["topic", "case"] = "topic"
+    twin_of: str | None = None
     scope: Literal["far", "near"] | None = None
     baseline_answer: str = ""
     notes: str = ""
@@ -149,6 +165,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(CKD, "3.7.1"), rec(CKD, "3.7.3")],
         split="dev",
+        framing="case",
         baseline_answer=(
             "Depends on diabetes status: with T2D, SGLT2i for eGFR >=20 (1A, Rec 3.7.1); without "
             "diabetes, eGFR 20-45 with ACR <200 mg/g (2B, Rec 3.7.3) -- A2 spans 30-300, so ACR "
@@ -193,6 +210,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(CKD, "3.14.2")],
         split="heldout",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -215,6 +233,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(CKD, "3.16.1")],
         split="dev",
+        framing="case",
     ),
     EvalQuestion(
         id="ckd_8",
@@ -225,6 +244,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(CKD, "1.2.2.1"), table(CKD, "Table 8| Indications for use of cystatin C")],
         split="heldout",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -250,6 +270,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="narrative",
         needles=[phrase(CKD, "Sick day rules have been endorsed as useful guidance")],
         split="dev",
+        framing="case",
         phrasing="lay",
         notes="Text also notes a paucity of evidence for sick day rules -- a good answer keeps that caveat.",
     ),
@@ -261,6 +282,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
             phrase(CKD, "such as lithium or methotrexate, require at least annual monitoring of creatinine")
         ],
         split="heldout",
+        framing="case",
     ),
     # Modeled on real primary-care e-consult categories (Keely et al. 2018, PMC5788130):
     # "should I refer" 11%, lab interpretation 17%, drug use in CKD 12%, imaging 13-17%.
@@ -270,6 +292,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[figure(CKD, "Figure 48| Circumstances for referral to specialist kidney care services")],
         split="dev",
+        framing="case",
         phrasing="lay",
         notes=(
             "PP 5.1.1 only says 'see Figure 48'; the criteria (eGFR <30, KRT risk >3-5%/5y, ACR >=300 "
@@ -282,6 +305,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[pp(CKD, "1.1.1.2")],
         split="heldout",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -290,6 +314,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[pp(CKD, "1.3.1.1")],
         split="dev",
+        framing="case",
     ),
     EvalQuestion(
         id="ckd_16",
@@ -297,6 +322,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[any_of(pp(CKD, "4.2.1"), pp(CKD, "4.2.2"))],
         split="heldout",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -367,6 +393,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(AKI, "4.9.3.1")],
         split="dev",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -390,6 +417,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(AKI, "6.1.1")],
         split="dev",
+        framing="case",
     ),
     EvalQuestion(
         id="aki_11",
@@ -422,6 +450,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
             any_of(rec(GLOMERULAR, "3.3.1"), figure(GLOMERULAR, "Figure 31| Risk-based treatment of MN"))
         ],
         split="dev",
+        framing="case",
     ),
     EvalQuestion(
         id="glom_3",
@@ -459,6 +488,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(GLOMERULAR, "7.2.3.3.1")],
         split="dev",
+        framing="case",
     ),
     EvalQuestion(
         id="glom_8",
@@ -512,6 +542,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
             phrase(BP, "and no albuminuria are at lower risk of CKD progression"),
         ],
         split="dev",
+        framing="case",
         notes=(
             "Known limitation (README): full heat-map cell targets aren't extractable; a good answer "
             "gives the directional principles and says so. Regressed under greedy 250w packing "
@@ -524,6 +555,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(BP, "4.1")],
         split="dev",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -539,6 +571,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="synthesis",
         needles=[rec(BP, "3.3.1"), rec(CKD, "3.6.4")],
         split="heldout",
+        framing="case",
         notes="Both guidelines carry the same recommendation (1B) -- tests whether both surface.",
     ),
     EvalQuestion(
@@ -590,6 +623,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
             )
         ],
         split="heldout",
+        framing="case",
         phrasing="lay",
         notes="Figure 10.2's flowchart carries the same >=150/90 two-drug branch.",
     ),
@@ -613,6 +647,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(ADA, "10.18")],
         split="dev",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -624,6 +659,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="recommendation",
         needles=[rec(ADA, "11.6c")],
         split="dev",
+        framing="case",
         phrasing="lay",
     ),
     EvalQuestion(
@@ -668,6 +704,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         category="synthesis",
         needles=[rec(AKI, "4.11.1"), Needle(AKI, label_type="Practice Point", number="6.2.3")],
         split="dev",
+        framing="case",
         notes=(
             "Designed as AKI+CKD; in practice answered from the AKI/AKD guideline alone (it has "
             "its own CKD-transition content). Needles reflect what grounds a good answer."
@@ -685,6 +722,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
             ),
         ],
         split="dev",
+        framing="case",
         notes=(
             "Glomerular Ch 1 general BP principles apply by reference; PP 1.5.2 (SBP <120) exists "
             "only inside Figure 8. Under greedy packing it also pulled CKD Rec 3.4.1."
@@ -811,3 +849,78 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         notes="ADA Section 12 (retinopathy) isn't indexed; Section 9 mentions eye exams only as a GLP-1 RA safety note.",
     ),
 ]
+
+# Topic twins of the case questions: minimal rewordings (same vocabulary,
+# numbers and phrasing) that drop the individual-patient / clinician framing.
+TOPIC_TWINS: dict[str, str] = {
+    "ckd_1": "Should people with G3b A2 CKD be on an SGLT2 inhibitor?",
+    "ckd_4": "Is it worth starting allopurinol in CKD with high uric acid but no gout, just to protect the kidneys?",
+    "ckd_7": "In people with CKD and atrial fibrillation, which class of oral anticoagulant is preferred?",
+    "ckd_8": (
+        "In very muscular people, creatinine-based eGFR might be misleading -- is there a better way to "
+        "estimate their kidney function?"
+    ),
+    "ckd_11": "Which usual medications should people with CKD pause during bad gastroenteritis?",
+    "ckd_12": "How often should creatinine be monitored in people with CKD taking lithium?",
+    "ckd_13": "When should people with CKD be referred to nephrology?",
+    "ckd_14": "If a routine urine test shows a raised albumin-to-creatinine ratio, does that mean CKD?",
+    "ckd_15": "Which urine test is recommended for initial testing of albuminuria?",
+    "ckd_16": "How should renally cleared medications be dosed in CKD -- which eGFR is used?",
+    "aki_7": "Should ACE inhibitors be stopped before a CT scan with IV contrast?",
+    "aki_10": "What follow-up is recommended after hospital discharge for people who had AKI?",
+    "glom_2": (
+        "How should membranous nephropathy be treated when there is at least one risk factor for disease "
+        "progression?"
+    ),
+    "glom_7": "When should antiretroviral therapy be started in people with HIV and kidney disease?",
+    "bp_2": "How should blood pressure management in CKD be tailored to the GFR/albuminuria risk category?",
+    "bp_3": "In kidney transplant recipients with high blood pressure, which drug is recommended first?",
+    "bp_5": "Can an ACE inhibitor be combined with an ARB in CKD?",
+    "ada_2": "Should people with diabetes and a confirmed blood pressure of 155/95 start one drug or two?",
+    "ada_5": "Should people aged 55 with diabetes and no heart disease be on a statin?",
+    "ada_6": (
+        "Is an ACE inhibitor recommended to protect the kidneys in people with diabetes whose blood pressure "
+        "and urine albumin are normal?"
+    ),
+    "aki_ckd_1": (
+        "When people with CKD develop an acute AKI episode, how should acute-phase management differ from "
+        "routine CKD care?"
+    ),
+    "glom_bp_1": "How should blood pressure be managed in people with lupus nephritis and hypertension?",
+}
+
+
+def topic_twin(case: EvalQuestion, question: str) -> EvalQuestion:
+    """The topic-framed twin of ``case``: same gold evidence and split, different wording."""
+    return replace(
+        case,
+        id=f"{case.id}_topic",
+        question=question,
+        framing="topic",
+        twin_of=case.id,
+        baseline_answer="",
+        notes=f"Topic twin of {case.id}.",
+    )
+
+
+_by_id = {q.id: q for q in EVAL_QUESTIONS}
+EVAL_QUESTIONS += [topic_twin(_by_id[qid], question) for qid, question in TOPIC_TWINS.items()]
+
+
+def framing_sets(ids: Iterable[str]) -> dict[str, list[str]]:
+    """Report groups over the question ids in a run, each covering the gold evidence once.
+
+    - ``topic``: topic-framed questions (originals + twins) -- the headline set;
+    - ``original``: the set before twins existed -- comparable with older runs;
+    - ``pairs:case`` / ``pairs:topic``: both sides of the twin pairs present in ``ids``.
+    """
+    present = set(ids)
+    by_id = {q.id: q for q in EVAL_QUESTIONS}
+    known = [by_id[i] for i in by_id if i in present]
+    twins = [q for q in known if q.twin_of in present]
+    return {
+        "topic": [q.id for q in known if q.framing == "topic"],
+        "original": [q.id for q in known if q.twin_of is None],
+        "pairs:case": [q.twin_of for q in twins],
+        "pairs:topic": [q.id for q in twins],
+    }

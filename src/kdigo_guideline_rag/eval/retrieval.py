@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from langchain_core.documents import Document
 
-from kdigo_guideline_rag.eval.questions import EVAL_QUESTIONS, AnyOf, EvalQuestion, Requirement
+from kdigo_guideline_rag.eval.questions import EVAL_QUESTIONS, AnyOf, EvalQuestion, Requirement, framing_sets
 
 
 def _norm(text: str) -> str:
@@ -100,13 +100,19 @@ def verify_needles(
 
 
 def summarize(scores: list[RetrievalScore], questions: list[EvalQuestion]) -> dict[str, dict[str, float]]:
-    """Mean hit@k / recall@k / MRR overall and per category, split, and phrasing."""
+    """Mean hit@k / recall@k / MRR on the topic-framed set (``all``, and per category, split and
+    phrasing), plus the original set and both sides of the twin pairs (see :func:`framing_sets`)."""
     by_id = {q.id: q for q in questions}
+    sets = framing_sets(by_id)
     groups: dict[str, list[RetrievalScore]] = defaultdict(list)
     for s in scores:
         q = by_id[s.question_id]
-        for key in ("all", f"category={q.category}", f"split={q.split}", f"phrasing={q.phrasing}"):
-            groups[key].append(s)
+        if q.id in sets["topic"]:
+            for key in ("all", f"category={q.category}", f"split={q.split}", f"phrasing={q.phrasing}"):
+                groups[key].append(s)
+        for name in ("original", "pairs:case", "pairs:topic"):
+            if q.id in sets[name]:
+                groups[f"set={name}"].append(s)
     return {
         key: {
             "n": len(group),
@@ -139,6 +145,10 @@ def run_retrieval_eval(questions: list[EvalQuestion], k: int = 5) -> list[Retrie
     print(f"\n{'group':28} {'n':>3} {'hit@' + str(k):>7} {'recall@' + str(k):>9} {'MRR':>6}")
     for key, m in sorted(summarize(scores, scored).items(), key=lambda kv: (kv[0] != "all", kv[0])):
         print(f"{key:28} {m['n']:>3.0f} {m['hit']:>7.2f} {m['recall']:>9.2f} {m['mrr']:>6.2f}")
+    hits = {s.question_id: s.hit for s in scores}
+    flipped = [q.twin_of for q in scored if q.twin_of in hits and hits[q.twin_of] != hits[q.id]]
+    if flipped:
+        print(f"twin pairs where framing changed hit@{k}: {flipped}")
     return scores
 
 

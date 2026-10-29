@@ -1,15 +1,16 @@
 # Evaluation
 
-How answer quality is measured, and where it stands. All results below are from 2026-10-17, on the current index (KDIGO + ADA) and prompt.
+How answer quality is measured, and where it stands. Results are from 2026-10-26 (multi-turn and judge check from 2026-10-17 and 2026-10-24), on the current index (KDIGO + ADA) and prompt.
 
 ## Setup
 
-**73 questions, plus 8 multi-turn conversations.**
-- **By topic:** 40 recommendation, 10 synthesis (cross-guideline), 7 narrative, 5 table, 2 figure, and 9 out-of-scope.
+**73 topic questions, 22 patient-case variants, and 8 multi-turn conversations.**
+- **By type:** 40 recommendation, 10 synthesis (cross-guideline), 7 narrative, 5 table, 2 figure, and 9 out-of-scope.
 - **Phrasing:** 12 are in lay wording.
 - **Splits:** a seeded split puts 51 questions in dev and holds out 22. Decisions are made on dev; held-out only confirms them.
+- **Framing:** the app is a study aid, so the headline set asks about the guidance itself or a population ("Which people with CKD should be on a statin?"). 22 of the original questions were patient cases ("Should a patient with G3b A2 CKD…", "When should I refer…"). Each now has a **topic twin**: the smallest rewording that removes the case framing, with the same gold evidence, split and wording style. The case versions stay in the eval because learners ask that way too, and they check that the app still answers with what the guidelines recommend rather than advice about one patient.
 
-**Gold labels are anchors in the source text,** not chunk IDs: a recommendation number, a table or figure caption, or a verbatim phrase. Labels survive re-chunking. `eval-verify` checks every anchor exists in the index (85/85).
+**Gold labels are anchors in the source text,** not chunk IDs: a recommendation number, a table or figure caption, or a verbatim phrase. Labels survive re-chunking. `eval-verify` checks every anchor exists in the index (113/113).
 
 **Four tiers:**
 
@@ -26,26 +27,45 @@ How answer quality is measured, and where it stands. All results below are from 
 
 ## Results
 
-**Retrieval** (tier 1, all 64 in-scope questions):
+All results are on the 73 topic questions unless stated otherwise.
+
+**Retrieval** (tier 1, 64 in-scope questions):
 
 | Group | n | hit@5 | recall@5 | MRR |
 |---|---|---|---|---|
-| All | 64 | 0.89 | 0.85 | 0.63 |
-| Single recommendation | 40 | 0.90 | 0.88 | 0.63 |
-| Synthesis (cross-guideline) | 10 | 0.80 | 0.63 | 0.48 |
-| Lay phrasing | 12 | 1.00 | 0.96 | 0.63 |
+| All | 64 | 0.86 | 0.83 | 0.61 |
+| Single recommendation | 40 | 0.88 | 0.85 | 0.60 |
+| Synthesis (cross-guideline) | 10 | 0.70 | 0.58 | 0.43 |
+| Lay phrasing | 12 | 0.92 | 0.88 | 0.63 |
+
+With the original case wording, hit@5 is 0.89. The difference is two questions, explained under [Framing](#framing).
 
 **Answers** (tiers 2–3):
 
 | | Dev | Held-out |
 |---|---|---|
-| Gold evidence survives grading | 37/45 | 15/19 |
-| Free of material errors | 0.80 | 0.89 |
-| Free of any unsupported claim | 0.40 | 0.32 |
+| Gold evidence survives grading | 36/45 | 15/19 |
+| Free of material errors | 0.84 | 1.00 |
+| Free of any unsupported claim | 0.60 | 0.63 |
 | Citations valid | 1.00 | 1.00 |
 | Out-of-scope correctly declined | 6/6 | 3/3 |
 
-"Any unsupported claim" includes harmless paraphrase and framing. The material rate is the one that matters.
+"Any unsupported claim" includes harmless paraphrase and framing. The material rate is the one that matters. Held-out has only 19 in-scope questions, and the previous run scored 0.89 on the same set, so read 1.00 as "high", not "perfect".
+
+### Framing
+
+The 22 twin pairs differ only in framing:
+
+| | Case wording | Topic wording |
+|---|---|---|
+| Retrieval hit@5 | 0.95 | 0.86 |
+| Gold evidence survives grading | 17/22 | 16/22 |
+| Free of material errors | 18/22 | 19/22 |
+| Answers about one patient ("If the patient has…") | 2 | 0 |
+
+- **Framing barely matters.** Retrieval changed on two pairs, both at the edge of the top 5. The case wording happened to rank the gold figure for nephrology referral (ckd_13) and an AKI practice point (aki_ckd_1) just inside. Material errors differ on three pairs in both directions, which is within run-to-run variation.
+- **Shared failures are content problems.** Five pairs fail grading under both wordings (SGLT2 inhibitors at G3b A2, eGFR in very muscular people, AKI follow-up, AKI on top of CKD, BP in lupus nephritis). Rewording won't fix them.
+- **The study-aid prompt mostly holds.** Two case questions still produced patient-specific answers, ckd_1 most clearly. No topic twin did.
 
 **Multi-turn:** follow-up context handled correctly in 8/8 conversations. Final-turn retrieval hit 6/7, and 5/7 in-scope final answers were free of material errors.
 
@@ -68,7 +88,7 @@ Every index change is decided on tier 1, which is free and deterministic. Prompt
 
 Six questions had material errors only on the old prompt and four only on the new one, which is within run-to-run variation. That reads as no regression, not an improvement. The prompt was kept for its framing.
 
-**Cost:** a fresh dev run is roughly $2 to answer and $2 to judge (estimated from token counts).
+**Cost:** a fresh run of all 95 questions is roughly $4 to answer and $2 to judge with `--batch` (estimated from token counts). Reruns replay unchanged calls from the cache.
 
 **Caching.** Model responses are cached in `.eval_cache/`, keyed on the full request, so a rerun pays only for calls whose request changed. Change the generate prompt and the grading calls replay while generation and judging run fresh. A replayed call returns the earlier sample, so each run prints how many calls it replayed. Use `--no-cache` to re-measure variation or to confirm a decision.
 

@@ -14,14 +14,14 @@ It is a learning and portfolio project, not a clinical tool: it isn't meant for 
 - Handles follow-ups ("And ACE inhibitors or ARBs?") by rewriting them into standalone questions.
 - Adds new guidelines through a one-time onboarding step that chooses how to parse each document ([below](#adding-a-new-guideline)).
 
-**Measured** on a 73-question eval set, with gold evidence verified against the index:
+**Measured** on 73 topic questions, with gold evidence verified against the index. 22 more questions put the same topics as patient cases, to check that wording doesn't change the answers:
 
 | | Result |
 |---|---|
-| Retrieval, KDIGO questions (recall@5) | 0.88 |
+| Retrieval, KDIGO questions (recall@5) | 0.85 |
 | Retrieval, ADA questions (recall@5) | 0.90 |
 | Retrieval, ADA-vs-KDIGO comparisons (recall@5) | 0.33 — [known gap](#known-limitations) |
-| Answers free of material errors (Opus 5.5 judge) | 0.80 dev, 0.89 held-out |
+| Answers free of material errors (Opus 5.5 judge) | 0.84 dev, 1.00 held-out (n=19) |
 | Out-of-scope questions correctly declined | 1.00 |
 
 All figures are on the current index (KDIGO + ADA) and prompt. Setup, breakdowns and known gaps: [EVALUATION.md](EVALUATION.md).

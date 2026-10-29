@@ -7,8 +7,10 @@ from kdigo_guideline_rag.eval.questions import (
     BP,
     CKD,
     EVAL_QUESTIONS,
+    TOPIC_TWINS,
     EvalQuestion,
     any_of,
+    framing_sets,
     phrase,
     rec,
     table,
@@ -97,6 +99,29 @@ def test_eval_set_ids_unique_and_only_out_of_scope_lacks_needles() -> None:
     for q in EVAL_QUESTIONS:
         assert bool(q.needles) == (q.category != "out_of_scope"), q.id
         assert (q.scope is not None) == (q.category == "out_of_scope"), q.id
+
+
+def test_every_case_question_has_one_topic_twin_with_identical_gold_labels() -> None:
+    by_id = {q.id: q for q in EVAL_QUESTIONS}
+    cases = {q.id for q in EVAL_QUESTIONS if q.framing == "case"}
+    assert cases == set(TOPIC_TWINS)
+    for qid in cases:
+        case, twin = by_id[qid], by_id[f"{qid}_topic"]
+        assert (twin.framing, twin.twin_of) == ("topic", qid)
+        assert (twin.needles, twin.split, twin.category, twin.phrasing) == (
+            case.needles,
+            case.split,
+            case.category,
+            case.phrasing,
+        )
+        assert twin.question != case.question
+
+
+def test_framing_sets_cover_the_gold_evidence_once() -> None:
+    sets = framing_sets(q.id for q in EVAL_QUESTIONS)
+    assert len(sets["topic"]) == len(sets["original"]) == len(EVAL_QUESTIONS) - len(TOPIC_TWINS)
+    assert sets["pairs:case"] == [by.removesuffix("_topic") for by in sets["pairs:topic"]]
+    assert framing_sets(["ckd_1", "ckd_2"])["pairs:case"] == []  # a twin pair needs both sides
 
 
 def test_any_of_satisfied_by_any_option() -> None:

@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from kdigo_guideline_rag.eval import cache
-from kdigo_guideline_rag.eval.questions import EvalQuestion
+from kdigo_guideline_rag.eval.questions import EvalQuestion, framing_sets
 from kdigo_guideline_rag.eval.retrieval import matches
 from kdigo_guideline_rag.graph import build_local_graph
 from kdigo_guideline_rag.nodes import _cite, format_context
@@ -122,6 +122,8 @@ def save_run(questions: list[EvalQuestion], results: dict[str, RunResult], split
             "category": q.category,
             "scope": q.scope,
             "split": q.split,
+            "framing": q.framing,
+            "twin_of": q.twin_of,
             **asdict(results[q.id]),
         }
         for q in questions
@@ -168,6 +170,10 @@ def run_eval(questions: list[EvalQuestion], split: str = "dev") -> bool:
         print(f"ERRORED (excluded from all metrics): {errored}")
     print(f"in-scope: {len(passed)}/{len(in_scope)} passed (all needles survived grading)")
     print(f"  failed: {[q.id for q in in_scope if not results[q.id].passed]}")
+    in_scope_ids = {q.id for q in in_scope}
+    for name, ids in framing_sets(in_scope_ids).items():
+        if ids and len(ids) < len(in_scope_ids):
+            print(f"  set={name}: {sum(results[i].passed for i in ids)}/{len(ids)} passed")
     if oos:
         fp = {q.id: results[q.id].relevant for q in oos}
         print(

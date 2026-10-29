@@ -25,6 +25,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from kdigo_guideline_rag.eval import cache
+from kdigo_guideline_rag.eval.questions import framing_sets
 from kdigo_guideline_rag.eval.runner import RUNS_DIR
 
 JUDGE_MODEL = "claude-opus-5-5"
@@ -465,9 +466,23 @@ def run_judge(run_path: Path | None = None, batch: bool = False) -> Path:
             print(f"        ~ invalid citation: {c[:120]}")
     summary = summarize(judged)
     print("\n" + cache.replay_note(sum(bool(j.get("cached")) for j in judged), len(judged)))
+    by_id = {j["id"]: j for j in judged}
+    sets = {name: ids for name, ids in framing_sets(by_id).items() if ids and len(ids) < len(by_id)}
+    if sets:
+        print(f"\n{'set':14} {'n':>3} {'material-faithful':>18} {'oos-abstain':>12}")
+        for name, ids in sets.items():
+            s = summarize([by_id[i] for i in ids])
+            print(
+                f"{name:14} {s['in_scope_n']:>3} {s['in_scope_materially_faithful']:>18.2f} {s['oos_correct_abstention']:>12.2f}"
+            )
+        summary["by_set"] = {name: summarize([by_id[i] for i in ids]) for name, ids in sets.items()}
     print(
         "\n"
-        + "\n".join(f"{k:30} {v:.2f}" if isinstance(v, float) else f"{k:30} {v}" for k, v in summary.items())
+        + "\n".join(
+            f"{k:30} {v:.2f}" if isinstance(v, float) else f"{k:30} {v}"
+            for k, v in summary.items()
+            if k != "by_set"
+        )
     )
     out = run_path.with_name(run_path.stem + "-judged.json")
     out.write_text(
