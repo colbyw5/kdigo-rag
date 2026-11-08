@@ -2,7 +2,7 @@
 
 Usage:
     python -m kdigo_guideline_rag.eval retrieval [--split dev|heldout|all] [--k 5]
-    python -m kdigo_guideline_rag.eval pipeline  [--split dev|heldout|all]
+    python -m kdigo_guideline_rag.eval pipeline  [--split dev|heldout|all] [--k 5]   # --k: passages retrieved before grading
     python -m kdigo_guideline_rag.eval verify      # every needle exists in the index
     python -m kdigo_guideline_rag.eval judge [--run PATH] [--batch]   # tier 3 on a saved pipeline run (default: latest)
     python -m kdigo_guideline_rag.eval judge-check --run PATH-judged.json   # judge must catch corrupted answers
@@ -103,7 +103,7 @@ def main() -> int:
 
     from kdigo_guideline_rag.eval.runner import run_eval
 
-    return 0 if run_eval(questions, split=args.split) else 1
+    return 0 if run_eval(questions, split=args.split, retrieve_k=args.k) else 1
 
 
 if __name__ == "__main__":

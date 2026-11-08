@@ -80,11 +80,16 @@ def retrieval_metrics(state: dict) -> tuple[int, int, int]:
     )
 
 
-def _run_one(q: EvalQuestion) -> RunResult:
+def _run_one(q: EvalQuestion, retrieve_k: int = 5) -> RunResult:
     """Invoke the graph for one question and score it."""
     # One thread per question: each eval question is a fresh, single-turn conversation.
     config = {
-        "configurable": {"guideline_filter": "all", "user_id": f"eval-{q.id}", "thread_id": f"eval-{q.id}"}
+        "configurable": {
+            "guideline_filter": "all",
+            "retrieve_k": retrieve_k,
+            "user_id": f"eval-{q.id}",
+            "thread_id": f"eval-{q.id}",
+        }
     }
     result = graph.invoke({"question": q.question}, config=config)
     graded = result["graded_documents"]
@@ -107,14 +112,14 @@ def _run_one(q: EvalQuestion) -> RunResult:
     )
 
 
-def save_run(questions: list[EvalQuestion], results: dict[str, RunResult], split: str) -> Path:
+def save_run(questions: list[EvalQuestion], results: dict[str, RunResult], split: str, tag: str = "") -> Path:
     """Persist a pipeline run (answers + the exact passages behind them) for tier-3 judging.
 
     Saved runs let the judge be re-run on identical answers -- to measure the
     judge's own noise -- without paying to regenerate them.
     """
     RUNS_DIR.mkdir(exist_ok=True)
-    path = RUNS_DIR / f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{split}.json"
+    path = RUNS_DIR / f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{split}{tag}.json"
     rows = [
         {
             "id": q.id,
@@ -132,14 +137,14 @@ def save_run(questions: list[EvalQuestion], results: dict[str, RunResult], split
     return path
 
 
-def run_eval(questions: list[EvalQuestion], split: str = "dev") -> bool:
-    """Run ``questions`` through the graph, print a report, save the run for
-    tier 3, return True iff all in-scope ones passed."""
+def run_eval(questions: list[EvalQuestion], split: str = "dev", retrieve_k: int = 5) -> bool:
+    """Run ``questions`` through the graph (retrieving ``retrieve_k`` passages per search),
+    print a report, save the run for tier 3, return True iff all in-scope ones passed."""
     results: dict[str, RunResult] = {}
     for q in questions:
         replayed_before, calls_before = cache.llm_counts()
         try:
-            r = results[q.id] = _run_one(q)
+            r = results[q.id] = _run_one(q, retrieve_k)
             replayed, calls = cache.llm_counts()
             r.llm_calls, r.llm_replayed = calls - calls_before, replayed - replayed_before
         except Exception as e:  # noqa: BLE001 -- one failed question must not discard the run
@@ -186,5 +191,6 @@ def run_eval(questions: list[EvalQuestion], split: str = "dev") -> bool:
     print(f"in-scope grader precision (pooled): {total_relevant}/{total_retrieved} = {pooled:.2f}")
     print(f"questions needing a rewrite: {sum(1 for r in results.values() if r.rewrites)}/{len(results)}")
     print(cache.replay_note(*cache.llm_counts()))
-    print(f"run saved for tier-3 judging: {save_run(questions, results, split)}")
+    tag = "" if retrieve_k == 5 else f"-k{retrieve_k}"
+    print(f"run saved for tier-3 judging: {save_run(questions, results, split, tag)}")
     return len(passed) == len(in_scope)

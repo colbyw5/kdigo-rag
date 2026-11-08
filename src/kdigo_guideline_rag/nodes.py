@@ -29,7 +29,6 @@ from kdigo_guideline_rag.vectorstore import get_vectorstore
 logger = logging.getLogger(__name__)
 
 MODEL = "claude-sonnet-5"
-TOP_K = 5
 MAX_REWRITES = 1
 # Conversation turns the condense step sees, and how much of each earlier answer
 # (the first lines are enough to know what a follow-up refers to).
@@ -167,7 +166,7 @@ def retrieve(state: GraphState, config: RunnableConfig) -> dict:
     filter_ = None
     if cfg.guideline_filter != "all":
         filter_ = {"source_guideline": GUIDELINE_FILTER_MAP[cfg.guideline_filter]}
-    documents = vectorstore.similarity_search(state["question"], k=TOP_K, filter=filter_)
+    documents = vectorstore.similarity_search(state["question"], k=cfg.retrieve_k, filter=filter_)
     return {"documents": documents}
 
 

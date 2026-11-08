@@ -715,7 +715,7 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         question="A patient with lupus nephritis also has hypertension -- how should blood pressure be managed?",
         category="synthesis",
         needles=[
-            rec(GLOMERULAR, "2.3.1"),
+            table(GLOMERULAR, "Figure 87| Measures to minimize the risk of complications related to LN"),
             any_of(
                 phrase(GLOMERULAR, "Practice Point 1.5.2"),
                 figure(GLOMERULAR, "Figure 9| Management of hypertension in glomerular disease"),
@@ -725,7 +725,9 @@ EVAL_QUESTIONS: list[EvalQuestion] = [
         framing="case",
         notes=(
             "Glomerular Ch 1 general BP principles apply by reference; PP 1.5.2 (SBP <120) exists "
-            "only inside Figure 8. Under greedy packing it also pulled CKD Rec 3.4.1."
+            "only inside Figure 8. Under greedy packing it also pulled CKD Rec 3.4.1. LN-specific "
+            "evidence is Figure 87 (Ch 10: BP control, RAS blockade); until 2026-10-31 this needle was "
+            "IgAN Rec 2.3.1 by mistake."
         ),
     ),
     EvalQuestion(
