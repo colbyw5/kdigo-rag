@@ -11,8 +11,9 @@ permissions:
 jobs:
   check:
     # pixi.lock is solved for osx-arm64 only (the dev machine), so CI runs on the
-    # same platform rather than re-solving for Linux.
-    runs-on: macos-14
+    # same platform rather than re-solving for Linux. macos-latest is arm64; a
+    # pinned image (macos-14) was retired and cancelled the first run.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7.0.1
 
