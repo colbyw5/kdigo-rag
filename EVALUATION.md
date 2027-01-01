@@ -7,7 +7,7 @@ How answer quality is measured, and where it stands. Results are from 2026-10-26
 **73 topic questions, 22 patient-case variants, and 8 multi-turn conversations.**
 - **By type:** 40 recommendation, 10 synthesis (cross-guideline), 7 narrative, 5 table, 2 figure, and 9 out-of-scope.
 - **Phrasing:** 12 are in lay wording.
-- **Splits:** a seeded split puts 51 questions in dev and holds out 22. Decisions are made on dev; held-out only confirms them.
+- **Splits:** a seeded split puts 51 questions in dev and holds out 22. Decisions are made on dev; held-out only confirms them. Held-out has been viewed more than once, so it is no longer a blind test (see [How blind the held-out set is](#how-blind-the-held-out-set-is)).
 - **Framing:** the app is a study aid, so the headline set asks about the guidance itself or a population ("Which people with CKD should be on a statin?"). 22 of the original questions were patient cases ("Should a patient with G3b A2 CKD…", "When should I refer…"). Each now has a **topic twin**: the smallest rewording that removes the case framing, with the same gold evidence, split and wording style. The case versions stay in the eval because learners ask that way too, and they check that the app still answers with what the guidelines recommend rather than advice about one patient.
 
 **Gold labels are anchors in the source text,** not chunk IDs: a recommendation number, a table or figure caption, or a verbatim phrase. Labels survive re-chunking. `eval-verify` checks every anchor exists in the index (113/113).
@@ -51,6 +51,21 @@ With the original case wording, hit@5 is 0.89. The difference is two questions, 
 | Out-of-scope correctly declined | 6/6 | 3/3 |
 
 "Any unsupported claim" includes harmless paraphrase and framing. The material rate is the one that matters. Held-out has only 19 in-scope questions, and the previous run scored 0.89 on the same set, so read 1.00 as "high", not "perfect".
+
+### How blind the held-out set is
+
+Held-out is no longer a blind test:
+- **It has been viewed more than once.**
+  - Held-out answers were generated and judged three times (2026-10-10, 2026-10-18 and 2026-10-26).
+  - The held-out conversations were judged on 2026-10-18.
+  - Retrieval scores covering both splits were printed on 2026-10-17 and 2026-10-26.
+  - The project's decision log records no change made in response to a held-out result. Still, the numbers were seen, and the same 19 questions scored 0.89 and then 1.00 on consecutive runs, so the set is small as well.
+- **The topic twins were written with the gold labels visible.** All 22 were written on 2026-10-26, 7 of them in held-out, by someone who could see each question's gold evidence and had seen earlier held-out results. They were meant as the smallest rewording that drops the patient framing, but wording chosen with the answer in view could drift toward the gold passages' terms. They are part of the 73-question headline set.
+  - On the 22 pairs the twins retrieve *worse* than the case wording (hit@5 0.86 vs 0.95), which argues against that drift but doesn't rule it out.
+  - The pre-twin question set is still reported (`set=original`, hit@5 0.89) for comparison.
+- **Gold labels have been revised after inspecting results.** On 2026-10-06, figures were added as accepted evidence for three dev questions, and on 2026-11-08 one wrong dev label was corrected. Only failing or changed questions get inspected, so revisions like these tend to favour the system.
+
+Until a fresh held-out set is written and scored once, read held-out as a second dev sample, not a confirmation.
 
 ### Framing
 
