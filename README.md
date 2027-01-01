@@ -113,7 +113,7 @@ The short version is below. [DESIGN.md](DESIGN.md) has the reasoning and the mea
 - **Numeric staging questions** ("which stage is an eGFR of 38?") depend on retrieving the category table. Embeddings don't reason over numeric ranges.
 - **Flowchart figures** come through in layout order, and the generator can assign a treatment to the wrong branch. 99 figures with no extractable text aren't indexed; a vision fallback is deferred.
 - **Some tables lose their structure.** Heat maps and forest plots come through without their colours or graphics, and some tables collapse into a single row of numbers. The scorecard flags 12 of 293 tables for review (`table_flags`); they are indexed as parsed.
-- **Superseded content is indexed:** the Glomerular PDF contains both the outdated 2021 lupus chapter and its 2024 replacement.
+- **Lupus nephritis content is superseded.** The only lupus nephritis guidance indexed is the 2021 Glomerular Diseases chapter, which KDIGO has stamped "OUTDATED" on every page in favour of its separate 2024 Lupus Nephritis guideline. That guideline isn't in the knowledge base, so lupus answers can cite withdrawn recommendations. The chapter is kept, not removed; adding the 2024 guideline as a source is the fix.
 - **ADA Rec 9.12 is incomplete.** A full-page figure interrupts it.
 - **Answers vary run to run.** About 1 in 4 questions differ between identical runs, so decisions are based on aggregate results.
 - **Drug names vs class names.** "finerenone" doesn't retrieve the finerenone recommendations, which say "nonsteroidal MRA"; the class name does. No hybrid (BM25 + vector) search yet.
