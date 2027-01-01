@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from langchain_core.documents import Document
 
+from kdigo_guideline_rag.configuration import Configuration
 from kdigo_guideline_rag.eval.questions import EVAL_QUESTIONS, AnyOf, EvalQuestion, Requirement, framing_sets
 
 
@@ -124,7 +125,9 @@ def summarize(scores: list[RetrievalScore], questions: list[EvalQuestion]) -> di
     }
 
 
-def run_retrieval_eval(questions: list[EvalQuestion], k: int = 5) -> list[RetrievalScore]:
+def run_retrieval_eval(
+    questions: list[EvalQuestion], k: int = Configuration().retrieve_k
+) -> list[RetrievalScore]:
     """Retrieve top-k for each in-scope question exactly as the ``retrieve`` node does
     (unfiltered similarity search), print per-question and grouped results.
 

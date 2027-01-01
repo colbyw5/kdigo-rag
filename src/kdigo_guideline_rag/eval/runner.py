@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from kdigo_guideline_rag.configuration import Configuration
 from kdigo_guideline_rag.eval import cache
 from kdigo_guideline_rag.eval.questions import EvalQuestion, framing_sets
 from kdigo_guideline_rag.eval.retrieval import matches
@@ -24,6 +25,8 @@ from kdigo_guideline_rag.graph import build_local_graph
 from kdigo_guideline_rag.nodes import _cite, format_context
 
 RUNS_DIR = Path(__file__).resolve().parents[3] / "eval_runs"
+# The app's retrieval depth; a run at any other depth is tagged "-k<N>".
+DEFAULT_K = Configuration().retrieve_k
 
 graph = build_local_graph()
 
@@ -80,7 +83,7 @@ def retrieval_metrics(state: dict) -> tuple[int, int, int]:
     )
 
 
-def _run_one(q: EvalQuestion, retrieve_k: int = 5) -> RunResult:
+def _run_one(q: EvalQuestion, retrieve_k: int = DEFAULT_K) -> RunResult:
     """Invoke the graph for one question and score it."""
     # One thread per question: each eval question is a fresh, single-turn conversation.
     config = {
@@ -137,7 +140,7 @@ def save_run(questions: list[EvalQuestion], results: dict[str, RunResult], split
     return path
 
 
-def run_eval(questions: list[EvalQuestion], split: str = "dev", retrieve_k: int = 5) -> bool:
+def run_eval(questions: list[EvalQuestion], split: str = "dev", retrieve_k: int = DEFAULT_K) -> bool:
     """Run ``questions`` through the graph (retrieving ``retrieve_k`` passages per search),
     print a report, save the run for tier 3, return True iff all in-scope ones passed."""
     results: dict[str, RunResult] = {}
@@ -191,6 +194,6 @@ def run_eval(questions: list[EvalQuestion], split: str = "dev", retrieve_k: int 
     print(f"in-scope grader precision (pooled): {total_relevant}/{total_retrieved} = {pooled:.2f}")
     print(f"questions needing a rewrite: {sum(1 for r in results.values() if r.rewrites)}/{len(results)}")
     print(cache.replay_note(*cache.llm_counts()))
-    tag = "" if retrieve_k == 5 else f"-k{retrieve_k}"
+    tag = "" if retrieve_k == DEFAULT_K else f"-k{retrieve_k}"
     print(f"run saved for tier-3 judging: {save_run(questions, results, split, tag)}")
     return len(passed) == len(in_scope)

@@ -28,3 +28,15 @@ def test_ignores_platform_injected_unknown_keys():
 def test_guideline_filter_map_covers_every_non_all_option():
     filter_values = set(Configuration.__dataclass_fields__["guideline_filter"].type.__args__)
     assert filter_values - {"all"} == set(GUIDELINE_FILTER_MAP.keys())
+
+
+def test_retrieval_depth_defaults_to_10_and_the_eval_follows_it() -> None:
+    """The eval must measure the depth the app uses, or its numbers describe another system."""
+    import inspect
+
+    from kdigo_guideline_rag.eval import retrieval, runner
+
+    assert Configuration().retrieve_k == 10
+    assert runner.DEFAULT_K == 10
+    assert inspect.signature(runner.run_eval).parameters["retrieve_k"].default == 10
+    assert inspect.signature(retrieval.run_retrieval_eval).parameters["k"].default == 10

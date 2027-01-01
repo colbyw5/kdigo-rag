@@ -35,12 +35,15 @@ class Configuration:
     Attributes:
         guideline_filter: Restrict retrieval to a specific guideline, or "all".
         clinical_focus: Disease area the graph is pointed at.
-        retrieve_k: Passages retrieved per search, before relevance grading.
+        retrieve_k: Passages retrieved per search, before relevance grading. 10
+            rather than 5: on dev, more gold evidence survived grading (36 -> 40
+            of 45) with no rise in material errors; retrieval recall rose on
+            both splits. Costs more grading calls and ~18% more context.
     """
 
     guideline_filter: Literal["all", "ckd_only", "aki_only", "glomerular_only", "bp_only", "ada_only"] = "all"
     clinical_focus: str = "kidney"
-    retrieve_k: int = 5
+    retrieve_k: int = 10
 
     @classmethod
     def from_runnable_config(cls, config: dict[str, Any] | None) -> "Configuration":

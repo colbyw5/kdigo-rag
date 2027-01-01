@@ -1,8 +1,8 @@
 """Entry point for the eval tiers.
 
 Usage:
-    python -m kdigo_guideline_rag.eval retrieval [--split dev|heldout|all] [--k 5]
-    python -m kdigo_guideline_rag.eval pipeline  [--split dev|heldout|all] [--k 5]   # --k: passages retrieved before grading
+    python -m kdigo_guideline_rag.eval retrieval [--split dev|heldout|all] [--k N]
+    python -m kdigo_guideline_rag.eval pipeline  [--split dev|heldout|all] [--k N]   # --k: passages retrieved before grading
     python -m kdigo_guideline_rag.eval verify      # every needle exists in the index
     python -m kdigo_guideline_rag.eval judge [--run PATH] [--batch]   # tier 3 on a saved pipeline run (default: latest)
     python -m kdigo_guideline_rag.eval judge-check --run PATH-judged.json   # judge must catch corrupted answers
@@ -22,7 +22,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from kdigo_guideline_rag.configuration import Configuration
 from kdigo_guideline_rag.eval.questions import EVAL_QUESTIONS
+
+DEFAULT_K = Configuration().retrieve_k
 
 
 def main() -> int:
@@ -33,7 +36,12 @@ def main() -> int:
     )
     parser.add_argument("--run", type=Path, default=None, help="judge: saved run file (default: latest)")
     parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
-    parser.add_argument("--k", type=int, default=5)
+    parser.add_argument(
+        "--k",
+        type=int,
+        default=DEFAULT_K,
+        help=f"passages retrieved per search (default: the app's, {DEFAULT_K})",
+    )
     parser.add_argument(
         "--batch",
         action="store_true",
