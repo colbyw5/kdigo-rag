@@ -25,10 +25,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# local Claude Code session artifacts -- not project content
-.claude/bash_history.log
-.claude/scheduled_tasks.lock
-.claude/settings.local.json
+# local Claude Code session artifacts (any directory) -- not project content
+.claude/
 
 # local Serena MCP tool config -- not project content
 .serena/
