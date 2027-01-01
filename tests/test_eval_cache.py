@@ -91,12 +91,14 @@ def test_judge_calls_fresh_when_caching_is_off() -> None:
 
 
 class FakeBatchClient(FakeJudgeClient):
-    """Adds ``messages.batches`` to the fake judge client; refuses the custom ids in ``refuse``."""
+    """Adds ``messages.batches`` to the fake judge client; refuses the custom ids in ``refuse``
+    and cuts off the verdicts of those in ``truncate`` at ``max_tokens``."""
 
-    def __init__(self, refuse: frozenset[str] = frozenset()) -> None:
+    def __init__(self, refuse: frozenset[str] = frozenset(), truncate: frozenset[str] = frozenset()) -> None:
         super().__init__()
         self.submitted: list[dict] = []
         self.refuse = refuse
+        self.truncate = truncate
         text = self._response.parsed_output.model_dump_json()
         self._text = text
         self.messages = SimpleNamespace(
@@ -111,9 +113,11 @@ class FakeBatchClient(FakeJudgeClient):
         out = []
         for r in reversed(self.submitted):  # results arrive in any order
             refused = r["custom_id"] in self.refuse
+            truncated = r["custom_id"] in self.truncate
+            text = self._text[:40] if truncated else self._text
             message = SimpleNamespace(
-                stop_reason="refusal" if refused else "end_turn",
-                content=[] if refused else [SimpleNamespace(type="text", text=self._text)],
+                stop_reason="refusal" if refused else "max_tokens" if truncated else "end_turn",
+                content=[] if refused else [SimpleNamespace(type="text", text=text)],
             )
             out.append(
                 SimpleNamespace(
@@ -142,3 +146,22 @@ def test_batch_judging_skips_cached_rows_and_rejudges_refusals_synchronously(
     assert [j["cached"] for j in judged] == [True, False, False]
     assert client.calls == 1  # the refused row was re-judged synchronously
     assert all(j["verdict"]["materially_faithful"] for j in judged)
+
+
+def test_batch_judging_logs_and_skips_a_truncated_verdict(
+    store: cache.ResponseStore, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from kdigo_guideline_rag.eval import judge
+
+    rows = [{**ROW, "id": f"q{i}", "answer": ROW["answer"] + f" ({i})"} for i in range(2)]
+    client = FakeBatchClient(truncate=frozenset({"row-1"}))
+    monkeypatch.setattr(judge, "_client", lambda: client)
+
+    judged = judge.judge_run_batch(rows)
+
+    assert judged[0]["verdict"]["materially_faithful"]
+    assert judged[1]["verdict"] is None and "max_tokens" in judged[1]["judge_error"]
+    assert client.calls == 0  # skipped, not re-judged
+    assert "skipping q1" in caplog.text
+    assert judge.summarize(judged)["judge_errors"] == 1
+    assert judge._cached_verdict(judge.judge_request(rows[1])) is None  # nothing cached for it

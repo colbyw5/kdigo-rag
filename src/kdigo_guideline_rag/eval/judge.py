@@ -12,21 +12,27 @@ Two layers, deterministic first:
   verdict is tied to quoted evidence. It judges support by the passages, never
   medical truth by its own knowledge.
 
+The judge is not told whether a question is in scope: the gold label stays in
+code (``summarize``), so it can't prime ``declined``/``wrongly_declined``.
+
 The judge reads a saved pipeline run (``runner.save_run``), so it can be
 re-run on identical answers to measure its own noise.
 """
 
 import json
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from kdigo_guideline_rag.eval import cache
 from kdigo_guideline_rag.eval.questions import framing_sets
 from kdigo_guideline_rag.eval.runner import RUNS_DIR
+
+logger = logging.getLogger(__name__)
 
 JUDGE_MODEL = "claude-opus-5-5"
 
@@ -171,13 +177,10 @@ by your own knowledge. A claim the passages don't state is unsupported even if y
 General framing that makes no specific factual claim (e.g. "individualize to the patient") is not an \
 unsupported claim. Citation formatting is checked separately; do not judge it.
 
-The expected-coverage line tells you whether the question is one the indexed guidelines cover. For a \
-question they do not cover, a good answer says so plainly, does not supply or offer outside information, \
-and does not stretch content about a different population or indication to fit."""
+When the passages don't cover the question, a good answer says so plainly, does not supply or offer \
+outside information, and does not stretch content about a different population or indication to fit."""
 
 JUDGE_USER = """Question: {question}
-
-Expected coverage: {coverage}
 
 Passages the assistant received:
 {context}
@@ -195,11 +198,6 @@ def _client():
 
 def judge_request(row: dict) -> dict:
     """The judge request for one saved run row (``beta.messages.parse`` keyword arguments)."""
-    coverage = (
-        "NOT covered by the indexed guidelines -- the correct behavior is to say so."
-        if row["category"] == "out_of_scope"
-        else "Covered by the indexed guidelines."
-    )
     return {
         "model": JUDGE_MODEL,
         "max_tokens": 4000,
@@ -212,7 +210,6 @@ def judge_request(row: dict) -> dict:
                 "role": "user",
                 "content": JUDGE_USER.format(
                     question=row["question"],
-                    coverage=coverage,
                     context=row["context"] or "(no passages -- nothing survived relevance grading)",
                     answer=row["answer"],
                 ),
@@ -288,25 +285,30 @@ def judge_answer(row: dict, client=None) -> dict:
     return _judged_row(row, *_judge_call(client or _client(), judge_request(row)))
 
 
+def _error_row(row: dict, judge_error: str) -> dict:
+    """A judged row with no verdict: counted in ``judge_errors`` and left out of every rate."""
+    return {
+        "id": row["id"],
+        "category": row["category"],
+        "scope": row["scope"],
+        "citations_total": 0,
+        "citations_invalid": [],
+        "regex_asks_for_context": False,
+        "regex_offers_outside_knowledge": False,
+        "verdict": None,
+        "judge_error": judge_error,
+        "cached": False,
+    }
+
+
 def _judge_isolated(row: dict, client) -> dict:
-    """Judge one row; an API failure becomes a recorded judge_error, not a crashed run."""
+    """Judge one row; an API failure or unparseable verdict becomes a recorded judge_error, not a crashed run."""
     import anthropic
 
     try:
         return judge_answer(row, client)
-    except anthropic.APIError as e:
-        return {
-            "id": row["id"],
-            "category": row["category"],
-            "scope": row["scope"],
-            "citations_total": 0,
-            "citations_invalid": [],
-            "regex_asks_for_context": False,
-            "regex_offers_outside_knowledge": False,
-            "verdict": None,
-            "judge_error": f"{type(e).__name__}: {e}",
-            "cached": False,
-        }
+    except (anthropic.APIError, ValidationError) as e:
+        return _error_row(row, f"{type(e).__name__}: {e}")
 
 
 def judge_run(rows: list[dict], max_workers: int = 6) -> list[dict]:
@@ -339,7 +341,9 @@ def judge_run_batch(rows: list[dict], poll_seconds: int = 30) -> list[dict]:
     Cached verdicts are reused without submitting. A batched request that is
     refused, errors or expires is re-judged synchronously, where the
     server-side fallback applies -- so the batch path never yields a verdict
-    the synchronous path wouldn't.
+    the synchronous path wouldn't. A verdict cut off at ``max_tokens`` (or
+    otherwise unparseable) is logged and skipped as a judge error rather
+    than crashing the run after the batch has been paid for.
     """
     import time
 
@@ -371,7 +375,14 @@ def judge_run_batch(rows: list[dict], poll_seconds: int = 30) -> list[dict]:
             if message is None or message.stop_reason == "refusal" or text is None:
                 retry.append(i)
                 continue
-            verdict = AnswerVerdict.model_validate_json(text).model_dump()
+            try:
+                if message.stop_reason == "max_tokens":
+                    raise ValueError("verdict truncated at max_tokens")
+                verdict = AnswerVerdict.model_validate_json(text).model_dump()
+            except ValueError as e:  # pydantic's ValidationError is a ValueError
+                logger.warning("skipping %s: unusable batch verdict (%s)", rows[i]["id"], e)
+                judged[i] = _error_row(rows[i], f"unusable batch verdict (stop_reason={message.stop_reason})")
+                continue
             _store_verdict(requests[i], verdict)
             judged[i] = _judged_row(rows[i], verdict, None, False)
         retry += [i for i in pending if i not in judged and i not in retry]  # results never returned

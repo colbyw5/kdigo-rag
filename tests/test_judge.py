@@ -143,3 +143,16 @@ def test_judge_run_isolates_api_failures(monkeypatch) -> None:
     out = judge.judge_run(rows)
     assert [o["id"] for o in out] == ["a", "bad", "c"]
     assert out[1]["verdict"] is None and "APIConnectionError" in out[1]["judge_error"]
+
+
+def test_judge_prompt_omits_the_gold_scope_label() -> None:
+    """The judge must infer coverage from the passages; the label stays in code for scoring."""
+    from kdigo_guideline_rag.eval.judge import judge_request
+
+    row = {"question": "What is the ESA hemoglobin target?", "context": "", "answer": "Not covered."}
+    prompts = [
+        judge_request({**row, "category": category}) for category in ("out_of_scope", "recommendation")
+    ]
+    assert prompts[0] == prompts[1]
+    text = prompts[0]["system"] + prompts[0]["messages"][0]["content"]
+    assert "Expected coverage" not in text and "NOT covered" not in text
