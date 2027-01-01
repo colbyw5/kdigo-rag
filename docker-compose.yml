@@ -1,4 +1,6 @@
 # Local deployment: `pixi run docker-build`, then `docker compose up` -> http://localhost:8501
+# Ports bind to 127.0.0.1 only: the API has no authentication, and requests
+# without a user_id share one "default" memory, so it is for local use only.
 # LangGraph API server (image from `langgraph build`) with Postgres for threads
 # and checkpoints and Redis for run streaming, plus the Streamlit UI. The Chroma
 # index is built on the host (`pixi run ingest`) and mounted in.
@@ -28,7 +30,7 @@ services:
   langgraph-api:
     image: kdigo-guideline-rag-api
     ports:
-      - "8123:8000"
+      - "127.0.0.1:8123:8000"
     depends_on:
       redis:
         condition: service_healthy
@@ -46,7 +48,7 @@ services:
   ui:
     build: ./app
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     depends_on:
       - langgraph-api
     environment:
