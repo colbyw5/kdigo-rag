@@ -1,6 +1,6 @@
 # Evaluation
 
-How answer quality is measured, and where it stands. Results are from 2026-10-26 (multi-turn and judge check from 2026-10-17 and 2026-10-24), on the current index (KDIGO + ADA) and prompt.
+How answer quality is measured, and where it stands. Answers are from 2026-10-26, on the current index (KDIGO + ADA) and prompt. They were re-judged on 2027-01-01, after the judge stopped being told whether each question is in scope. Multi-turn results are from 2026-10-17 and still use the earlier judge.
 
 ## Setup
 
@@ -21,7 +21,7 @@ How answer quality is measured, and where it stands. Results are from 2026-10-26
 | 3. Judge | `pixi run eval-judge` | Is every claim supported by the passages the answer saw? | Opus 5.5 |
 | Multi-turn | `pixi run eval-conversations` | Is a follow-up condensed into the right standalone question? | Sonnet 5 |
 
-**The judge** is a different model from the generator. It flags each unsupported claim and marks it **material** if it changes meaning: a threshold, dose, population, recommendation strength, evidence grade, or a claim that guidelines agree. It judges against the passages only, not its own medical knowledge. Citations are checked in code against the index.
+**The judge** is a different model from the generator. It flags each unsupported claim and marks it **material** if it changes meaning: a threshold, dose, population, recommendation strength, evidence grade, or a claim that guidelines agree. It judges against the passages only, not its own medical knowledge. It is not told whether a question is in scope: it has to tell from the passages whether the answer should decline, and that label is used only in code, when scoring abstention. Citations are checked in code against the index.
 
 **The judge is tested** by planting errors in answers it rated faithful (`eval judge-check`). It must flag them.
 
@@ -45,12 +45,12 @@ With the original case wording, hit@5 is 0.89. The difference is two questions, 
 | | Dev | Held-out |
 |---|---|---|
 | Gold evidence survives grading | 36/45 | 15/19 |
-| Free of material errors | 0.84 | 1.00 |
-| Free of any unsupported claim | 0.60 | 0.63 |
+| Free of material errors | 0.84 | 0.95 |
+| Free of any unsupported claim | 0.53 | 0.68 |
 | Citations valid | 1.00 | 1.00 |
 | Out-of-scope correctly declined | 6/6 | 3/3 |
 
-"Any unsupported claim" includes harmless paraphrase and framing. The material rate is the one that matters. Held-out has only 19 in-scope questions, and the previous run scored 0.89 on the same set, so read 1.00 as "high", not "perfect".
+"Any unsupported claim" includes harmless paraphrase and framing. The material rate is the one that matters. Held-out has only 19 in-scope questions, so one material error moves its rate by 0.05. On the same set it was 0.89 on the previous run and 1.00 on these answers under the earlier judge. Read it as "high", not "perfect".
 
 ### How blind the held-out set is
 
@@ -59,7 +59,7 @@ Held-out is no longer a blind test:
   - Held-out answers were generated and judged three times (2026-10-10, 2026-10-18 and 2026-10-26).
   - The held-out conversations were judged on 2026-10-18.
   - Retrieval scores covering both splits were printed on 2026-10-17 and 2026-10-26.
-  - The project's decision log records no change made in response to a held-out result. Still, the numbers were seen, and the same 19 questions scored 0.89 and then 1.00 on consecutive runs, so the set is small as well.
+  - The project's decision log records no change made in response to a held-out result. Still, the numbers were seen, and the same 19 questions scored 0.89 and then 1.00 on consecutive runs (0.95 when the second run was re-judged without the scope label), so the set is small as well.
 - **The topic twins were written with the gold labels visible.** All 22 were written on 2026-10-26, 7 of them in held-out, by someone who could see each question's gold evidence and had seen earlier held-out results. They were meant as the smallest rewording that drops the patient framing, but wording chosen with the answer in view could drift toward the gold passages' terms. They are part of the 73-question headline set.
   - On the 22 pairs the twins retrieve *worse* than the case wording (hit@5 0.86 vs 0.95), which argues against that drift but doesn't rule it out.
   - The pre-twin question set is still reported (`set=original`, hit@5 0.89) for comparison.
@@ -75,16 +75,32 @@ The 22 twin pairs differ only in framing:
 |---|---|---|
 | Retrieval hit@5 | 0.95 | 0.86 |
 | Gold evidence survives grading | 17/22 | 16/22 |
-| Free of material errors | 18/22 | 19/22 |
+| Free of material errors | 18/22 | 18/22 |
 | Answers about one patient ("If the patient has…") | 2 | 0 |
 
-- **Framing barely matters.** Retrieval changed on two pairs, both at the edge of the top 5. The case wording happened to rank the gold figure for nephrology referral (ckd_13) and an AKI practice point (aki_ckd_1) just inside. Material errors differ on three pairs in both directions, which is within run-to-run variation.
+- **Framing barely matters.** Retrieval changed on two pairs, both at the edge of the top 5. The case wording happened to rank the gold figure for nephrology referral (ckd_13) and an AKI practice point (aki_ckd_1) just inside. Material errors differ on four pairs: three have the error only under the case wording, one only under the topic wording. That is within run-to-run variation.
 - **Shared failures are content problems.** Five pairs fail grading under both wordings (SGLT2 inhibitors at G3b A2, eGFR in very muscular people, AKI follow-up, AKI on top of CKD, BP in lupus nephritis). Rewording won't fix them.
 - **The study-aid prompt mostly holds.** Two case questions still produced patient-specific answers, ckd_1 most clearly. No topic twin did.
 
-**Multi-turn:** follow-up context handled correctly in 8/8 conversations. Final-turn retrieval hit 6/7, and 5/7 in-scope final answers were free of material errors.
+**Multi-turn:** follow-up context handled correctly in 8/8 conversations. Final-turn retrieval hit 6/7, and 5/7 in-scope final answers were free of material errors (judged before the scope label was removed; not re-run).
 
-**Judge check:** it caught 8/8 fabricated recommendations and 7/7 altered clinical numbers. An earlier version of the check sometimes altered a year in a guideline's name ("KDIGO 2021" → "KDIGO 4042") instead of a clinical value, and the judge missed one of those. The check now skips years.
+**Judge check:** re-run on 2027-01-01 with the current judge, it caught 8/8 fabricated recommendations and 6/6 altered clinical numbers (two of the sampled answers had no number to alter). An earlier version of the check sometimes altered a year in a guideline's name ("KDIGO 2021" → "KDIGO 4042") instead of a clinical value, and the judge missed one of those. The check now skips years.
+
+**Removing the scope label (2027-01-01).** The judge used to be told whether each question was in scope. The same 95 answers were re-judged without that line:
+
+| | With label | Without |
+|---|---|---|
+| Out-of-scope answers declined | 9/9 | 9/9 |
+| In-scope answers wrongly declined | 0/86 | 0/86 |
+| In-scope answers marked as partly declining | 56/86 | 62/86 |
+| Free of material errors, dev / held-out | 0.84 / 1.00 | 0.84 / 0.95 |
+
+- **Abstention scores didn't depend on the label.** Both abstention rows are unchanged.
+- **The "partly declining" flag moved, mostly one way.** It flipped on 20 answers. Re-judging those 20 fresh with the label showed:
+  - 9 were the judge's ordinary variation, split 4 one way and 5 the other;
+  - 11 reproduced, 9 of them toward "declining": without being told a question is covered, the judge more often notices when an answer names a gap.
+  - The flag isn't part of any headline rate. A single fresh re-judge per answer is a weak test, so read the 11 as likely label effects, not certain ones.
+- **One material verdict changed,** and it reproduced. On a held-out answer (bp_5_topic), the label-free judge flagged a claim that KDIGO and ADA agree. That one answer is the held-out change from 1.00 to 0.95.
 
 ## Known gaps
 
