@@ -218,7 +218,7 @@ def generate(state: GraphState, config: RunnableConfig) -> dict:
     fixed response names the guidelines searched. Prompting the model to
     decline proved unreliable -- given an empty context it stated ESA
     hemoglobin targets and tolvaptan dosing from its own knowledge
-    (DECISIONS.md 2026-10-09) -- so this is enforced structurally, not by
+    (DESIGN.md, Generation) -- so this is enforced structurally, not by
     prompt. Answers the user's original question; a rewritten one exists only
     to improve retrieval.
     """

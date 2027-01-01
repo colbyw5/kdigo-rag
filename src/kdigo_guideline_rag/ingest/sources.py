@@ -19,7 +19,7 @@ DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 # Matches "Recommendation 1.1.2.1:" and "Practice Point 1.1.3.1:" across all
 # four KDIGO guidelines, regardless of numbering depth (BP uses X.Y, CKD and
 # Glomerular use X.Y.Z, AKI mixes both). Confirmed by direct inspection of
-# all four PDFs -- see DECISIONS.md.
+# all four PDFs -- see DESIGN.md, Ingestion and chunking.
 KDIGO_RECOMMENDATION_PATTERN = re.compile(
     r"(?P<label>Recommendation|Practice Point)\s+(?P<number>\d+(?:\.\d+)*)\s*:"
 )
@@ -141,7 +141,7 @@ class GuidelineSource:
             bullets/paragraphs precisely embedded. ``"greedy"``: pack every
             consecutive segment into windows of up to
             ``narrative_target_words`` -- more context per chunk, but dilutes
-            short standalone passages (measured: see DECISIONS.md).
+            short standalone passages (measured: see DESIGN.md, Ingestion and chunking).
         narrative_standalone_words: ``"absorb"`` mode -- minimum words for a
             segment to stand alone as its own chunk.
         narrative_target_words: ``"greedy"`` mode -- window size in words.

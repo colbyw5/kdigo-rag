@@ -3,7 +3,7 @@
 No LLM involved -- the same index and questions always produce the same
 numbers, so this is the metric for index/chunking/retrieval decisions. (The
 LLM grader's precision, in ``runner.py``, moves by +-1 chunk per question on
-identical input; see DECISIONS.md 2026-10-03.)
+identical input; see DESIGN.md, Retrieval and grading.)
 
 Per question, over the top-k retrieved chunks:
 

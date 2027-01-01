@@ -94,6 +94,8 @@ pixi run down
 
 ## Design notes
 
+The short version is below. [DESIGN.md](DESIGN.md) has the reasoning and the measurements behind each choice.
+
 - **Docling for layout, the PDF text layer for recommendations.** Docling keeps figures and tables out of paragraph text and preserves headings (Unstructured fragmented sentences). Where Docling's reading order cuts a boxed recommendation, the PyMuPDF text layer supplies it. The text layer is used only when its copy appears verbatim in the PDF.
 - **Recommendation-anchored chunks, not fixed-size ones.** Each recommendation is its own chunk, with its number and grade, so the answer can cite it exactly.
 - **Text stays verbatim.** Figure text is indexed as Docling extracted it, in layout order, not rewritten by a model. Ligature and missing-space artifacts are repaired with a word-frequency dictionary, and only on strong evidence. Mis-decoded font glyphs (`$`→`≥`, `£`→`≤`) are fixed per publisher.

@@ -3,7 +3,7 @@
 Remembers facts about the *user* -- their background, expertise level,
 recurring topics of interest -- so the assistant can calibrate explanation
 depth across a conversation without being told again. Deliberately does not
-store facts about any specific patient (see DECISIONS.md): this is a
+store facts about any specific patient (see DESIGN.md, Memory): this is a
 guideline-education tool, not a per-patient clinical record.
 
 Scoped per-user (not per-thread) in the ``("user_context", user_id)``

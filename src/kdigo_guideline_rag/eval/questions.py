@@ -9,8 +9,8 @@ from the corpus, never from memory.
 
 ``split`` partitions the set: tune on ``"dev"``; look at ``"heldout"`` only
 to confirm a decision already made on dev. The 8 original questions are all
-dev -- they already informed the chunking decisions (DECISIONS.md
-2026-10-04), so they can't be held out. The rest were assigned once by
+dev -- they already informed the chunking decisions (DESIGN.md,
+Evaluation), so they can't be held out. The rest were assigned once by
 ``random.Random(42)``, stratified by category, one third held out -- not
 hand-picked, and stored explicitly so adding questions never reshuffles. Later batches
 (the e-consult batch, ckd_13-17 + oos_7; the ADA batch, ada_*, ada_kdigo_*, oos_8-9)
