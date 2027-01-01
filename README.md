@@ -20,7 +20,7 @@ It is a learning and portfolio project, not a clinical tool: it isn't meant for 
 
 | | Result |
 |---|---|
-| Retrieval, KDIGO questions (recall@5) | 0.85 |
+| Retrieval, KDIGO questions (recall@5) | 0.83 |
 | Retrieval, ADA questions (recall@5) | 0.90 |
 | Retrieval, ADA-vs-KDIGO comparisons (recall@5) | 0.33 — [known gap](#known-limitations) |
 | Answers free of material errors (Opus 5.5 judge) | 0.84 dev, 0.95 held-out (n=19) |
@@ -104,12 +104,13 @@ The short version is below. [DESIGN.md](DESIGN.md) has the reasoning and the mea
 - **Grades are explained only with their own organization's table.** KDIGO's 1B and ADA's B mean different things.
 - **Follow-ups are condensed, but each answer sees only its own passages,** so every claim stays tied to a citation from that turn.
 - **Three-tier eval with corpus-verified gold labels.** Gold evidence is an anchor in the source text (a recommendation number, caption or phrase), so labels survive re-chunking. Retrieval is scored deterministically and used for every index decision. Answers are judged by Opus 5.5, a different model from the Sonnet 5 generator. The judge is checked against planted errors: it caught 8/8 fabricated recommendations and 6/6 altered clinical numbers ([details](EVALUATION.md#results)). A held-out split confirms decisions, though it has been viewed more than once and is no longer blind ([details](EVALUATION.md#how-blind-the-held-out-set-is)).
+- **Five passages per search, not ten.** At k=10, more gold evidence reached the generator (dev 36 → 40 of 45), but fewer answers were free of material errors (0.84 → 0.80 dev, 0.95 → 0.89 held-out), mostly from overstated agreement between guidelines. The result is directional (one fresh sample, small held-out set), so k stays 5 until a fresh-sample re-test ([details](EVALUATION.md#k10-experiment)).
 - **Models.** Sonnet 5 grades and generates: it is about 2.5× cheaper than Opus and sufficient for answering from provided passages. Voyage embeddings are Anthropic's recommended partner and fall within the free tier at this corpus size. Chroma runs embedded, which is enough at this scale.
 - **The AKI source is the KDIGO 2026 AKI/AKD public review draft (March 2026),** used for current AKI/AKD scope. It is not the final guideline, and its recommendations may change before publication.
 
 ## Known limitations
 
-- **Cross-organization comparisons retrieve poorly** (recall@5 0.33). A single top-5 search returns trial discussion, often from one guideline. Planned fixes, to be measured on these questions: one search per organization named, or query decomposition. Adding ADA also slightly crowded KDIGO retrieval (recall@5 0.90 → 0.88).
+- **Cross-guideline and synthesis questions are the weakest.** ADA-vs-KDIGO comparisons have recall@5 0.33, because a single top-5 search returns trial discussion, often from one guideline. Synthesis questions overall have hit@5 0.70. These are also where answers overstate that guidelines agree. Planned fixes, to be measured on these questions: one search per organization named, query decomposition, and prompting that requires a passage from each organization before claiming agreement. Adding ADA also slightly crowded KDIGO retrieval (recall@5 0.90 → 0.88).
 - **Numeric staging questions** ("which stage is an eGFR of 38?") depend on retrieving the category table. Embeddings don't reason over numeric ranges.
 - **Flowchart figures** come through in layout order, and the generator can assign a treatment to the wrong branch. 99 figures with no extractable text aren't indexed; a vision fallback is deferred.
 - **Some tables lose their structure.** Heat maps and forest plots come through without their colours or graphics, and some tables collapse into a single row of numbers. The scorecard flags 12 of 293 tables for review (`table_flags`); they are indexed as parsed.
