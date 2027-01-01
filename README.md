@@ -8,7 +8,7 @@ It is a learning and portfolio project, not a clinical tool: it isn't meant for 
 
 ![Demo: who the guidelines say should get an SGLT2 inhibitor in CKD, then a follow-up about ACE inhibitors and ARBs](docs/demo.gif)
 
-**Knowledge base:** four KDIGO guidelines (CKD 2024, AKI/AKD 2026 public review draft, Glomerular Diseases 2021, Blood Pressure in CKD 2021) and the ADA Standards of Care in Diabetes 2026, Sections 9–11 plus its grading methodology.
+**Knowledge base:** four KDIGO guidelines (CKD 2024, AKI/AKD 2026 — a public review draft from March 2026, not the final guideline — Glomerular Diseases 2021, Blood Pressure in CKD 2021) and the ADA Standards of Care in Diabetes 2026, Sections 9–11 plus its grading methodology.
 
 **What it does well**
 - Cites a guideline, chapter and recommendation number for every claim, and keeps the guideline's own strength wording ("suggest" ≠ "recommend").
@@ -105,7 +105,7 @@ The short version is below. [DESIGN.md](DESIGN.md) has the reasoning and the mea
 - **Follow-ups are condensed, but each answer sees only its own passages,** so every claim stays tied to a citation from that turn.
 - **Three-tier eval with corpus-verified gold labels.** Gold evidence is an anchor in the source text (a recommendation number, caption or phrase), so labels survive re-chunking. Retrieval is scored deterministically and used for every index decision. Answers are judged by Opus 5.5, a different model from the Sonnet 5 generator. The judge is checked against planted errors: it caught 8/8 fabricated recommendations and 6/6 altered clinical numbers ([details](EVALUATION.md#results)). A held-out split confirms decisions, though it has been viewed more than once and is no longer blind ([details](EVALUATION.md#how-blind-the-held-out-set-is)).
 - **Models.** Sonnet 5 grades and generates: it is about 2.5× cheaper than Opus and sufficient for answering from provided passages. Voyage embeddings are Anthropic's recommended partner and fall within the free tier at this corpus size. Chroma runs embedded, which is enough at this scale.
-- **The AKI source is the 2026 public review draft**, for current AKI/AKD scope. Its recommendations may change before final publication.
+- **The AKI source is the KDIGO 2026 AKI/AKD public review draft (March 2026),** used for current AKI/AKD scope. It is not the final guideline, and its recommendations may change before publication.
 
 ## Known limitations
 
