@@ -1,6 +1,6 @@
 # Evaluation
 
-How answer quality is measured, and where it stands. Answers are from 2026-10-26, on the current index (KDIGO + ADA) and prompt. They were re-judged on 2027-01-01, after the judge stopped being told whether each question is in scope. Multi-turn results are from 2026-10-17 and still use the earlier judge.
+How answer quality is measured, and where it stands. Retrieval figures are from 2027-01-01. Answers are from 2026-10-26, on the current index (KDIGO + ADA) and prompt. They were re-judged on 2027-01-01, after the judge stopped being told whether each question is in scope. Multi-turn results are from 2026-10-17 and still use the earlier judge.
 
 ## Setup
 
@@ -33,12 +33,20 @@ All results are on the 73 topic questions unless stated otherwise.
 
 | Group | n | hit@5 | recall@5 | MRR |
 |---|---|---|---|---|
-| All | 64 | 0.86 | 0.83 | 0.61 |
-| Single recommendation | 40 | 0.88 | 0.85 | 0.60 |
+| All | 64 | 0.84 | 0.81 | 0.61 |
+| Single recommendation | 40 | 0.85 | 0.82 | 0.61 |
 | Synthesis (cross-guideline) | 10 | 0.70 | 0.58 | 0.43 |
-| Lay phrasing | 12 | 0.92 | 0.88 | 0.63 |
+| Lay phrasing | 12 | 0.83 | 0.79 | 0.61 |
+| Dev | 45 | 0.87 | 0.83 | 0.64 |
+| Held-out | 19 | 0.79 | 0.76 | 0.54 |
 
-With the original case wording, hit@5 is 0.89. The difference is two questions, explained under [Framing](#framing).
+With the original case wording, hit@5 is 0.89. The difference is three questions, explained under [Framing](#framing).
+
+- **Reproducible:** these figures came out identical in two independent passes.
+- **The earlier figures don't reproduce.** The 2026-10-26 table (All: hit@5 0.86, recall@5 0.83) is one question better than today. Neither obvious cause explains it:
+  - the glom_bp_1 label fix can't, because its old label ranked 6th, outside the top 5 either way;
+  - the twin wording can't, because the committed twins still scored 0.83 on 2026-10-31.
+- **Hypothesis (unverified):** two gold passages sit within about 0.001 of the rank-5 cutoff, and ckd_4_topic's ties with rank 6 to four decimal places. Query embeddings also vary slightly between calls (up to 0.0008 per component). A small change in the embedding service could therefore move one question across the cutoff.
 
 **Answers** (tiers 2–3):
 
@@ -61,11 +69,20 @@ Held-out is no longer a blind test:
   - Retrieval scores covering both splits were printed on 2026-10-17 and 2026-10-26.
   - The project's decision log records no change made in response to a held-out result. Still, the numbers were seen, and the same 19 questions scored 0.89 and then 1.00 on consecutive runs (0.95 when the second run was re-judged without the scope label), so the set is small as well.
 - **The topic twins were written with the gold labels visible.** All 22 were written on 2026-10-26, 7 of them in held-out, by someone who could see each question's gold evidence and had seen earlier held-out results. They were meant as the smallest rewording that drops the patient framing, but wording chosen with the answer in view could drift toward the gold passages' terms. They are part of the 73-question headline set.
-  - On the 22 pairs the twins retrieve *worse* than the case wording (hit@5 0.86 vs 0.95), which argues against that drift but doesn't rule it out.
+  - On the 22 pairs the twins retrieve *worse* than the case wording (hit@5 0.82 vs 0.95), which argues against that drift but doesn't rule it out.
   - The pre-twin question set is still reported (`set=original`, hit@5 0.89) for comparison.
 - **Gold labels have been revised after inspecting results.** On 2026-10-06, figures were added as accepted evidence for three dev questions, and on 2026-11-08 one wrong dev label was corrected. Only failing or changed questions get inspected, so revisions like these tend to favour the system.
 
 Until a fresh held-out set is written and scored once, read held-out as a second dev sample, not a confirmation.
+
+### Dev figures are effectively one sample
+
+Model responses are cached by request, so a rerun replays earlier answers instead of generating new ones:
+- **k=5:** the dev answers were generated once, on 2026-10-26, and later runs replayed them.
+- **k=10:** the dev answers were generated on 2026-11-08 and replayed on 2027-01-01. 84% of that run's calls came from the cache; only the held-out answers were new.
+- **Judging:** verdicts were re-judged whenever the judge changed.
+
+So each dev figure is one answer per question, judged once. It is not an average over repeated runs, and it carries the full run-to-run variation (about 1 in 4 answers differ between identical runs). `--no-cache` forces fresh samples.
 
 ### Framing
 
@@ -73,12 +90,12 @@ The 22 twin pairs differ only in framing:
 
 | | Case wording | Topic wording |
 |---|---|---|
-| Retrieval hit@5 | 0.95 | 0.86 |
+| Retrieval hit@5 | 0.95 | 0.82 |
 | Gold evidence survives grading | 17/22 | 16/22 |
 | Free of material errors | 18/22 | 18/22 |
 | Answers about one patient ("If the patient has…") | 2 | 0 |
 
-- **Framing barely matters.** Retrieval changed on two pairs, both at the edge of the top 5. The case wording happened to rank the gold figure for nephrology referral (ckd_13) and an AKI practice point (aki_ckd_1) just inside. Material errors differ on four pairs: three have the error only under the case wording, one only under the topic wording. That is within run-to-run variation.
+- **Framing barely matters.** Retrieval changed on three pairs, all at the edge of the top 5. The case wording happened to rank the gold figure for nephrology referral (ckd_13), an AKI practice point (aki_ckd_1) and a CKD recommendation (ckd_4) just inside; the ckd_4 twin's gold passage ties with rank 6. Material errors differ on four pairs: three have the error only under the case wording, one only under the topic wording. That is within run-to-run variation.
 - **Shared failures are content problems.** Five pairs fail grading under both wordings (SGLT2 inhibitors at G3b A2, eGFR in very muscular people, AKI follow-up, AKI on top of CKD, BP in lupus nephritis). Rewording won't fix them.
 - **The study-aid prompt mostly holds.** Two case questions still produced patient-specific answers, ckd_1 most clearly. No topic twin did.
 
@@ -102,15 +119,48 @@ The 22 twin pairs differ only in framing:
   - The flag isn't part of any headline rate. A single fresh re-judge per answer is a weak test, so read the 11 as likely label effects, not certain ones.
 - **One material verdict changed,** and it reproduced. On a held-out answer (bp_5_topic), the label-free judge flagged a claim that KDIGO and ADA agree. That one answer is the held-out change from 1.00 to 0.95.
 
-## Known gaps
+### k=10 experiment
 
-- **Cross-guideline comparisons** retrieve poorly (ADA-vs-KDIGO recall@5 is 0.33). One top-5 search tends to return one guideline's trial discussion.
+Retrieving 10 passages per search instead of 5, with the same index, prompt and judge (topic set, 2027-01-01):
+
+| | Dev k=5 | Dev k=10 | Held-out k=5 | Held-out k=10 |
+|---|---|---|---|---|
+| Retrieval recall (tier 1) | 0.83 | 0.91 | 0.76 | 0.92 |
+| Gold evidence survives grading | 36/45 | 40/45 | 15/19 | 17/19 |
+| Free of material errors | 38/45 (0.84) | 36/45 (0.80) | 18/19 (0.95) | 17/19 (0.89) |
+| Free of any unsupported claim | 24/45 | 23/45 | 13/19 | 7/19 |
+| Out-of-scope declined | 6/6 | 6/6 | 3/3 | 3/3 |
+| In-scope wrongly declined | 0 | 0 | 0 | 0 |
+| Citations valid | 51/51 | 51/51 | 22/22 | 22/22 |
+| Grader precision | 0.76 | 0.64 | 0.73 | 0.62 |
+
+- **More gold evidence.** Six more questions get all their gold evidence to the generator: exactly the six that tier 1 predicted.
+- **Fewer answers free of material errors.** At k=10, 9 answers gained a material error and 4 lost one, a net −3 of 64. Three of the 8 new errors inspected overstate agreement ("both guidelines…"). The likely cause is the generator over-generalizing across the extra passages from several guidelines.
+- **More unsupported claims.** On held-out, answers free of any unsupported claim fell from 13/19 to 7/19.
+- **Directional, not conclusive:**
+  - held-out has n=19 and one fresh sample per answer;
+  - the dev k=10 answers are the 2026-11-08 samples replayed from the cache, so dev adds no second sample ([above](#dev-figures-are-effectively-one-sample));
+  - a net −3 is within run-to-run variation.
+- **Decision: k stays 5.** For a study aid, an answer with a material error costs more than a passage that never reached it. A fresh-sample comparison is on the roadmap.
+
+## Known limitations
+
+- **Cross-guideline and synthesis questions are the weakest.**
+  - ADA-vs-KDIGO comparisons have recall@5 0.33, because one top-5 search tends to return one guideline's trial discussion.
+  - Synthesis questions overall have hit@5 0.70 and recall@5 0.58.
+  - These questions are also where answers overstate agreement between guidelines.
+- **Lupus nephritis content is superseded.** The only lupus guidance indexed is the 2021 Glomerular Diseases chapter (Chapter 10), which KDIGO has stamped "OUTDATED" in favour of its separate 2024 guideline. That guideline isn't in the knowledge base. The chapter is still indexed, so lupus answers can cite withdrawn recommendations.
 - **Drug names vs class names.** "finerenone" misses recommendations that say "nonsteroidal MRA".
 - **Run-to-run variation.** About 1 in 4 answers differ between identical runs, so compare aggregates and per-question churn, not single answers.
 
+## Roadmap
+
+- **No-cache k=5 vs k=10 comparison, during the dependency upgrade.** The upgrade (anthropic 2.x, docling 2.159) needs a re-ingest and fresh baselines anyway. Both arms get fresh samples on dev and held-out, to tell whether the k=10 material-error dip is real.
+- **Guideline-aware prompting** to curb "both guidelines agree" overstatements: for example, group passages by organization and require a passage from each side before stating agreement. Measure on the k=10 regressions and the synthesis questions.
+
 ## How it's used
 
-Every index change is decided on tier 1, which is free and deterministic. Prompt changes are A/B tested on dev, both arms against the same index and judge. For example, the 2026-10 switch to a study-aid prompt:
+Every index change is decided on tier 1, which is free and near-deterministic. Search is deterministic for a given query vector, and query embeddings vary only slightly between calls (see Retrieval). Prompt changes are A/B tested on dev, both arms against the same index and judge. For example, the 2026-10 switch to a study-aid prompt:
 
 | | Old prompt | New prompt |
 |---|---|---|
