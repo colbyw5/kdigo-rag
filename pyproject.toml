@@ -28,7 +28,19 @@ channels = ["conda-forge"]
 platforms = ["osx-arm64"]
 
 [tool.pixi.pypi-dependencies]
+kdigo_guideline_rag = { path = ".", editable = true, extras = ["dev"] }
+
+# The PDF stack (Docling, PyMuPDF, torch) -- in the default environment only.
+[tool.pixi.feature.ingest.pypi-dependencies]
 kdigo_guideline_rag = { path = ".", editable = true, extras = ["ingest", "dev"] }
+
+# CI runs the unit tests without the PDF stack: its docling-parse dependency is
+# locked as a source tarball that doesn't build on GitHub's macOS runners. The
+# tests need only these two pure-Python pieces of it; versions come from the
+# shared solve group, so they match the default environment.
+[tool.pixi.feature.ci.pypi-dependencies]
+docling-core = "*"
+wordsegment = "*"
 
 [tool.pixi.tasks]
 test = "pytest"
@@ -78,9 +90,10 @@ langgraph-sdk = ">=0.4,<0.5"
 ui = "streamlit run app/streamlit_app.py"
 
 [tool.pixi.environments]
-default = { features = ["dev"], solve-group = "default" }
+default = { features = ["dev", "ingest"], solve-group = "default" }
+ci = { features = ["dev", "ci"], solve-group = "default" }
 ui = { features = ["ui"], no-default-feature = true }
-docparse = { features = ["docparse"], solve-group = "docparse" }
+docparse = { features = ["docparse", "ingest"], solve-group = "docparse" }
 
 [dependency-groups]
 dev = ["marimo>=0.23.16,<0.24"]

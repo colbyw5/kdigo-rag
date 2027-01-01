@@ -3,6 +3,8 @@
 import json
 import re
 
+import pytest
+
 from kdigo_guideline_rag.ingest.profiles import (
     load_profile_sources,
     profile_from_source,
@@ -82,7 +84,8 @@ def test_profile_rejects_recommendation_pattern_without_number_group() -> None:
 
 
 def test_selector_prefers_passing_then_fewest_problems(monkeypatch) -> None:
-    from kdigo_guideline_rag.ingest import onboard
+    # onboard imports the Docling parser, which the CI environment leaves out.
+    onboard = pytest.importorskip("kdigo_guideline_rag.ingest.onboard", reason="needs Docling (ingest extra)")
 
     class _Ev:
         def __init__(self, passed, problems):

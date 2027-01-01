@@ -6,7 +6,9 @@ from types import SimpleNamespace
 import pytest
 from docling_core.types.doc.document import DoclingDocument
 
-from kdigo_guideline_rag.ingest import parser
+# Docling (the PDF converter) isn't installed in the CI environment; these tests
+# run locally, where it is.
+parser = pytest.importorskip("kdigo_guideline_rag.ingest.parser", reason="needs Docling (ingest extra)")
 
 
 class _CountingConverter:
