@@ -1,5 +1,7 @@
 # kdigo-guideline-rag
 
+[![CI](https://github.com/colbyw5/kdigo-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/colbyw5/kdigo-rag/actions/workflows/ci.yml)
+
 A study aid for learning what kidney and diabetes guidelines recommend: treatment patterns, disease definitions and how strong the evidence is, answered from the guideline text and cited to the exact recommendation. Built with LangGraph, Claude, Voyage embeddings and Chroma.
 
 It is a learning and portfolio project, not a clinical tool: it isn't meant for decisions about individual patients.
