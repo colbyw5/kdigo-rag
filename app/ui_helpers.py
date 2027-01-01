@@ -9,6 +9,7 @@ server's serializer. Both are handled here.
 
 import re
 from dataclasses import dataclass
+from uuid import uuid4
 
 # Mirrors the graph's Configuration.guideline_filter values; the UI env
 # deliberately doesn't install the RAG package to import them.
@@ -20,6 +21,16 @@ GUIDELINE_FILTERS = {
     "Blood Pressure in CKD 2021": "bp_only",
     "ADA Standards of Care 2026 (diabetes)": "ada_only",
 }
+
+
+def new_user_id() -> str:
+    """A memory namespace for one browser session, so visitors never share learned user context.
+
+    A fixed default (the old ``"demo-user"``) put every visitor's stated
+    background into one namespace, where it calibrated the next visitor's answers.
+    """
+    return f"session-{uuid4().hex}"
+
 
 FIGURE_OR_TABLE = re.compile(r"^\s*((?:Figure|Fig\.?|Table)\s*\d+[A-Za-z]?)", re.IGNORECASE)
 

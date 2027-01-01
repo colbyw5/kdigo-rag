@@ -9,7 +9,7 @@ import os
 
 import streamlit as st
 from langgraph_sdk import get_sync_client
-from ui_helpers import GUIDELINE_FILTERS, interpreted_as, pipeline_summary, sources_from_state
+from ui_helpers import GUIDELINE_FILTERS, interpreted_as, new_user_id, pipeline_summary, sources_from_state
 
 API_URL = os.environ.get("LANGGRAPH_API_URL", "http://127.0.0.1:2024")
 ASSISTANT_ID = "ckd_guideline_rag"
@@ -55,14 +55,14 @@ def render_turn(turn: dict, show_debug: bool) -> None:
             st.json(turn["summary"], expanded=False)
 
 
+# One memory namespace per browser session: what the assistant learns about a
+# visitor (background, interests) never shapes anyone else's answers.
+if "user_id" not in st.session_state:
+    st.session_state.user_id = new_user_id()
+
 with st.sidebar:
     st.header("Settings")
     filter_label = st.selectbox("Search", list(GUIDELINE_FILTERS), index=0)
-    user_id = st.text_input(
-        "User ID",
-        value="demo-user",
-        help="The assistant remembers your background and interests under this ID.",
-    )
     show_debug = st.toggle("Show pipeline details", value=False)
     if st.button("New conversation", use_container_width=True):
         new_conversation()
@@ -73,6 +73,7 @@ with st.sidebar:
         "Answers come only from the guideline text and cite their sources. "
         "Not medical advice, and not for decisions about individual patients."
     )
+    st.caption("Your background and interests are remembered for this browser session only.")
     st.caption(f"Server: `{API_URL}`")
 
 st.title("Kidney & Diabetes Guideline Explorer")
@@ -98,7 +99,10 @@ if question := st.chat_input(
                 ASSISTANT_ID,
                 input={"question": question},
                 config={
-                    "configurable": {"user_id": user_id, "guideline_filter": GUIDELINE_FILTERS[filter_label]}
+                    "configurable": {
+                        "user_id": st.session_state.user_id,
+                        "guideline_filter": GUIDELINE_FILTERS[filter_label],
+                    }
                 },
             )
         except Exception as e:  # noqa: BLE001 -- show server/graph errors instead of crashing the app
