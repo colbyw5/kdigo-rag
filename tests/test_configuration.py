@@ -30,13 +30,14 @@ def test_guideline_filter_map_covers_every_non_all_option():
     assert filter_values - {"all"} == set(GUIDELINE_FILTER_MAP.keys())
 
 
-def test_retrieval_depth_defaults_to_10_and_the_eval_follows_it() -> None:
+def test_the_eval_measures_the_apps_retrieval_depth() -> None:
     """The eval must measure the depth the app uses, or its numbers describe another system."""
     import inspect
 
     from kdigo_guideline_rag.eval import retrieval, runner
 
-    assert Configuration().retrieve_k == 10
-    assert runner.DEFAULT_K == 10
-    assert inspect.signature(runner.run_eval).parameters["retrieve_k"].default == 10
-    assert inspect.signature(retrieval.run_retrieval_eval).parameters["k"].default == 10
+    app_k = Configuration().retrieve_k
+    assert app_k == 5
+    assert runner.DEFAULT_K == app_k
+    assert inspect.signature(runner.run_eval).parameters["retrieve_k"].default == app_k
+    assert inspect.signature(retrieval.run_retrieval_eval).parameters["k"].default == app_k
